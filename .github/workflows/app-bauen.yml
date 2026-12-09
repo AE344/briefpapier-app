@@ -19,6 +19,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Status melden (Start)
+        if: always()
+        run: |
+          mkdir -p /tmp/protokoll && cd /tmp/protokoll
+          git init -q -b bau-protokoll
+          cp "$GITHUB_WORKSPACE/bau.log" . 2>/dev/null || echo "(noch kein Protokoll)" > bau.log
+          echo "Lauf ${{ github.run_number }}: gestartet – $(date '+%d.%m.%Y %H:%M:%S')" > status.txt
+          git add -A
+          git -c user.name="Bau" -c user.email="bau@users.noreply.github.com" commit -qm "Lauf ${{ github.run_number }}: gestartet"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" bau-protokoll
+
+
       - name: Python von python.org (Intel + Apple-Chip)
         run: |
           curl -fsSL -o py.pkg https://www.python.org/ftp/python/3.12.8/python-3.12.8-macos11.pkg
@@ -84,3 +96,14 @@ jobs:
         run: |
           { echo "Lauf: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"; echo; echo '```'; tail -c 50000 bau.log 2>/dev/null || echo "kein Protokoll"; echo '```'; } > fehler.md
           gh issue create --title "Bau fehlgeschlagen (Lauf ${{ github.run_number }})" --body-file fehler.md
+
+      - name: Status melden (Ende)
+        if: always()
+        run: |
+          rm -rf /tmp/protokoll; mkdir -p /tmp/protokoll && cd /tmp/protokoll
+          git init -q -b bau-protokoll
+          cp "$GITHUB_WORKSPACE/bau.log" . 2>/dev/null || echo "(noch kein Protokoll)" > bau.log
+          echo "Lauf ${{ github.run_number }}: ${{ job.status }} – $(date '+%d.%m.%Y %H:%M:%S')" > status.txt
+          git add -A
+          git -c user.name="Bau" -c user.email="bau@users.noreply.github.com" commit -qm "Lauf ${{ github.run_number }}: ${{ job.status }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" bau-protokoll
