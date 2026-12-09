@@ -1,0 +1,86 @@
+name: App bauen
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  bauen:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python von python.org (Intel + Apple-Chip)
+        run: |
+          curl -fsSL -o py.pkg https://www.python.org/ftp/python/3.12.8/python-3.12.8-macos11.pkg
+          sudo installer -pkg py.pkg -target / | tee -a bau.log
+          echo "PY=/Library/Frameworks/Python.framework/Versions/3.12/bin/python3" >> "$GITHUB_ENV"
+
+      - name: Pakete installieren
+        run: |
+          "$PY" -m venv venv
+          source venv/bin/activate
+          python -m pip install --upgrade pip | tee -a bau.log
+          python -m pip install pyinstaller pypdf pywebview 2>&1 | tee -a bau.log
+
+      - name: App-Symbol erzeugen
+        run: |
+          "$PY" -m venv symbolvenv
+          symbolvenv/bin/pip install pillow | tail -1
+          symbolvenv/bin/python symbol.py
+          mkdir -p build/Briefpapier.iconset
+          for s in 16 32 128 256 512; do
+            sips -z $s $s icon.png --out build/Briefpapier.iconset/icon_${s}x${s}.png >/dev/null
+            s2=$((s*2)); sips -z $s2 $s2 icon.png --out build/Briefpapier.iconset/icon_${s}x${s}@2x.png >/dev/null
+          done
+          iconutil -c icns build/Briefpapier.iconset -o build/Briefpapier.icns
+
+      - name: App bauen (Universal)
+        run: |
+          source venv/bin/activate
+          BP_ARCH=universal2 pyinstaller --noconfirm --clean Briefpapier.spec 2>&1 | tee -a bau.log
+          lipo -info dist/Briefpapier.app/Contents/MacOS/Briefpapier | tee -a bau.log
+          codesign --force --deep --sign - dist/Briefpapier.app 2>&1 | tee -a bau.log
+
+      - name: Kurztest
+        run: |
+          dist/Briefpapier.app/Contents/MacOS/Briefpapier --help 2>&1 | tee -a bau.log
+
+      - name: DMG erstellen
+        run: |
+          mkdir -p build/dmg
+          cp -R dist/Briefpapier.app build/dmg/
+          ln -s /Applications build/dmg/Programme
+          hdiutil create -volname "Briefpapier" -srcfolder build/dmg -ov -format UDZO Briefpapier.dmg
+
+      - name: Als Download veroeffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          cat > notes.md <<'NOTES'
+          **Installation auf jedem Mac**
+          1. `Briefpapier.dmg` herunterladen und öffnen
+          2. „Briefpapier“ auf „Programme“ ziehen
+          3. Erster Start: Systemeinstellungen › Datenschutz & Sicherheit › „Dennoch öffnen“
+
+          Läuft auf Intel- und Apple-Chip-Macs, ohne Python oder sonstige Installation.
+          NOTES
+          gh release create "$TAG" Briefpapier.dmg --title "Briefpapier $TAG" --notes-file notes.md
+
+      - name: Fehlerbericht
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo "Lauf: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"; echo; echo '```'; tail -c 50000 bau.log 2>/dev/null || echo "kein Protokoll"; echo '```'; } > fehler.md
+          gh issue create --title "Bau fehlgeschlagen (Lauf ${{ github.run_number }})" --body-file fehler.md

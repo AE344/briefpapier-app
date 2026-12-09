@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Briefpapier</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --bg:#E3E5E8; --surface:#EFF0F2; --surface-2:#E7E9EC; --line:#D3D6DB;
+    --text:#171923; --muted:#6B7280; --faint:#9AA1AD;
+    --accent:#98BC28; --accent-2:#6E9A12; --accent-ink:#5A800C; --accent-soft:#E3ECC9; --anthrazit:#3D3D3F;
+    --danger:#E5484D; --danger-soft:#FDECEC; --ok:#12A150;
+    --shadow-sm:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+    --shadow-md:0 8px 24px rgba(16,24,40,.08),0 2px 6px rgba(16,24,40,.06);
+    --shadow-lg:0 24px 60px rgba(16,24,40,.18);
+    --r-lg:20px; --r-md:14px; --r-sm:10px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0F1014; --surface:#191B21; --surface-2:#20232B; --line:#2B2F39;
+      --text:#F2F3F5; --muted:#A0A6B2; --faint:#6E7480;
+      --accent:#A6CC34; --accent-2:#7FAA1A; --accent-ink:#B6DA4A; --accent-soft:#252E14;
+      --danger:#FF6369; --danger-soft:#3A1F22;
+      --shadow-sm:0 1px 2px rgba(0,0,0,.4); --shadow-md:0 8px 24px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html,body{margin:0;height:100%}
+  body{font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif;
+       background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;
+       display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}
+  button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+  input{font:inherit;color:inherit}
+
+  /* ---------- Kopfzeile */
+  header{display:flex;align-items:center;gap:14px;padding:22px 32px 6px}
+  .logo{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;
+        background:var(--anthrazit,#3D3D3F);box-shadow:0 6px 18px rgba(110,154,18,.35)}
+  .logo svg{width:24px;height:24px}
+  header h1{margin:0;font-size:22px;letter-spacing:-.02em;font-weight:700}
+  header p{margin:1px 0 0;color:var(--muted);font-size:13px}
+  header .spacer{flex:1}
+  .btn-ghost{white-space:nowrap;height:38px;padding:0 16px;border-radius:12px;background:var(--surface);border:1px solid var(--line);
+             display:inline-flex;align-items:center;gap:8px;font-weight:550;box-shadow:var(--shadow-sm);transition:.15s}
+  .btn-ghost:hover{border-color:var(--accent);color:var(--accent-ink)}
+  .btn-ghost svg{width:16px;height:16px}
+
+  main{flex:1;overflow:auto;padding:16px 32px 120px}
+  .section{background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow-sm);border:1px solid var(--line);
+           padding:22px 24px 24px;margin-bottom:20px}
+  .section-head{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+  .step{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-weight:700;font-size:13px;
+        background:var(--accent-soft);color:var(--accent-ink)}
+  .section-head h2{margin:0;font-size:16px;font-weight:650;letter-spacing:-.01em}
+  .section-head .hint{margin-left:auto;color:var(--faint);font-size:12.5px}
+
+  /* ---------- Briefpapier-Karten */
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,168px);gap:20px}
+  .card{position:relative;background:var(--surface-2);border-radius:18px;padding:12px 12px 14px;cursor:pointer;
+        border:2px solid transparent;transition:transform .18s, box-shadow .18s, border-color .18s;display:flex;flex-direction:column}
+  .card:hover{transform:translateY(-3px);box-shadow:var(--shadow-md)}
+  .card.sel{border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 5px var(--accent-soft),var(--shadow-md)}
+  .thumb{aspect-ratio:210/297;border-radius:10px;background:#fff;overflow:hidden;box-shadow:var(--shadow-sm);
+         display:grid;place-items:center;outline:1px solid rgba(0,0,0,.05)}
+  .thumb img{width:100%;height:100%;object-fit:fill;display:block}
+  .thumb .missing{color:var(--faint);font-size:12px;text-align:center;padding:10px}
+  .check{position:absolute;top:-9px;left:-9px;z-index:2;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;
+         background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;opacity:0;transform:scale(.6);
+         transition:.18s;box-shadow:0 4px 12px rgba(110,154,18,.45)}
+  .card.sel .check{opacity:1;transform:scale(1)}
+  .check svg{width:14px;height:14px}
+  .minus{position:absolute;top:-9px;right:-9px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+         background:var(--surface);color:var(--danger);box-shadow:var(--shadow-md);border:1px solid var(--line);
+         transition:.15s;z-index:2}
+  .minus:hover{background:var(--danger);color:#fff;border-color:var(--danger);transform:scale(1.08)}
+  .minus svg{width:14px;height:14px}
+  .num{min-width:22px;height:22px;padding:0 6px;border-radius:7px;font-size:11.5px;font-weight:700;display:grid;place-items:center;
+       background:var(--surface);border:1px solid var(--line);color:var(--muted)}
+  .card.sel .num{background:var(--accent);border-color:var(--accent);color:#fff}
+  .name{margin-top:12px;width:100%;border:1px solid transparent;background:transparent;border-radius:9px;padding:6px 8px;
+        text-align:center;font-weight:650;font-size:14px;outline:none;transition:.15s;text-overflow:ellipsis}
+  .name:hover{background:var(--surface);border-color:var(--line)}
+  .name:focus{background:var(--surface);border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .meta{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:4px;white-space:nowrap}
+  .chip{font-size:11.5px;color:var(--muted);background:var(--surface);border:1px solid var(--line);
+        padding:2px 9px;border-radius:999px}
+  .swap{width:26px;height:24px;color:var(--muted);border-radius:7px;display:grid;place-items:center}
+  .swap svg{width:15px;height:15px}
+  .swap:hover{background:var(--accent-soft);color:var(--accent-ink)}
+
+  .add{border:2px dashed var(--line);background:transparent;justify-content:center;align-items:center;gap:14px;min-height:100%}
+  .add:hover{border-color:var(--accent);background:var(--accent-soft);box-shadow:none}
+  .add .plus{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;color:#fff;
+             background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 10px 24px rgba(110,154,18,.35);transition:.2s}
+  .add:hover .plus{transform:rotate(90deg) scale(1.05)}
+  .add .plus svg{width:30px;height:30px}
+  .add span{color:var(--muted);font-weight:600;font-size:13px;text-align:center}
+
+  /* ---------- Dokumente + Optionen */
+  .grid2{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:20px}
+  .drop{border:2px dashed var(--line);border-radius:16px;padding:26px;display:flex;align-items:center;gap:18px;
+        background:var(--surface-2);transition:.18s}
+  .drop.over{border-color:var(--accent);background:var(--accent-soft);transform:scale(1.01)}
+  .drop .ico{width:52px;height:52px;border-radius:15px;background:var(--surface);display:grid;place-items:center;
+             color:var(--accent-ink);box-shadow:var(--shadow-sm);flex:none}
+  .drop .ico svg{width:26px;height:26px}
+  .drop b{display:block;font-size:15px}
+  .drop small{color:var(--muted)}
+  .drop .btn-ghost{margin-left:auto;height:42px}
+  .files{margin-top:14px;display:flex;flex-direction:column;gap:8px;max-height:220px;overflow:auto}
+  .file{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--surface-2);
+        border:1px solid var(--line);animation:in .25s ease}
+  @keyframes in{from{opacity:0;transform:translateY(4px)}}
+  .file .typ{width:34px;height:40px;border-radius:7px;color:#fff;font-size:9px;font-weight:800;display:grid;
+             place-items:center;letter-spacing:.04em;flex:none}
+  .typ.pdf{background:linear-gradient(160deg,#FF6B6B,#E5484D)}
+  .typ.text{background:linear-gradient(160deg,#4C8DF6,#2B5FD9)}
+  .typ.tabelle{background:linear-gradient(160deg,#3DBE6B,#1D8A47)}
+  .typ.praes{background:linear-gradient(160deg,#FF9A4D,#E8681A)}
+  .typ.bild{background:linear-gradient(160deg,#B07CF0,#7C4DDB)}
+  .section.over{outline:3px dashed var(--accent);outline-offset:-3px;background:var(--accent-soft)}
+  .formate{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .formate span{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;color:#fff}
+  .file .fn{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .file .fs{color:var(--faint);font-size:12px}
+  .file .x{margin-left:auto;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:var(--faint);flex:none}
+  .file .x:hover{background:var(--danger-soft);color:var(--danger)}
+  .file .x svg{width:14px;height:14px}
+
+  .opt{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--line);cursor:pointer}
+  .opt:last-child{border-bottom:0}
+  .opt>div:first-child{flex:1}
+  .opt b{display:block;font-weight:600}
+  .opt small{color:var(--muted);font-size:12px}
+  .switch{width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;transition:.2s;flex:none}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;
+                 box-shadow:0 2px 6px rgba(0,0,0,.25);transition:.2s}
+  .switch.on{background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+  .switch.on::after{left:21px}
+  .fill-badge{display:flex;gap:12px;align-items:center;padding:14px;border-radius:14px;background:var(--accent-soft);
+              color:var(--accent-ink);font-weight:600;font-size:13px;margin-bottom:6px}
+  .fill-badge svg{width:22px;height:22px;flex:none}
+
+  /* ---------- Fusszeile */
+  footer{position:fixed;left:0;right:0;bottom:0;padding:16px 32px;display:flex;align-items:center;gap:16px;
+         background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:saturate(180%) blur(18px);
+         -webkit-backdrop-filter:saturate(180%) blur(18px);border-top:1px solid var(--line)}
+  .summary{display:flex;align-items:center;gap:12px;min-width:0}
+  .summary img{width:34px;height:48px;border-radius:5px;box-shadow:var(--shadow-sm);object-fit:fill;background:#fff}
+  .summary b{display:block}
+  .summary small{color:var(--muted)}
+  .btn-primary{margin-left:auto;height:54px;padding:0 30px;border-radius:16px;color:#fff;font-weight:700;font-size:15.5px;text-shadow:0 1px 1px rgba(40,60,0,.35);
+               display:inline-flex;align-items:center;gap:10px;background:linear-gradient(135deg,var(--accent),var(--accent-2));
+               box-shadow:0 10px 26px rgba(110,154,18,.38);transition:.18s}
+  .btn-primary:hover{transform:translateY(-1px);box-shadow:0 14px 32px rgba(110,154,18,.45)}
+  .btn-primary:active{transform:translateY(1px)}
+  .btn-primary:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+  .btn-primary svg{width:20px;height:20px}
+  .spin{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:rot .8s linear infinite}
+  @keyframes rot{to{transform:rotate(360deg)}}
+
+  /* ---------- Toast + Dialog */
+  .toast{position:fixed;right:28px;bottom:104px;max-width:420px;background:var(--surface);border:1px solid var(--line);
+         border-radius:16px;box-shadow:var(--shadow-lg);padding:14px 16px;display:flex;gap:12px;align-items:flex-start;
+         transform:translateY(20px);opacity:0;pointer-events:none;transition:.25s}
+  .toast.show{transform:none;opacity:1;pointer-events:auto}
+  .toast .ti{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--ok);flex:none}
+  .toast.err .ti{background:var(--danger)}
+  .toast .ti svg{width:16px;height:16px}
+  .toast b{display:block}
+  .toast small{color:var(--muted);white-space:pre-line}
+  .toast .link{color:var(--accent-ink);font-weight:600;margin-top:6px;display:inline-block}
+  .modal-bg{position:fixed;inset:0;background:rgba(10,12,18,.38);backdrop-filter:blur(4px);display:none;place-items:center;z-index:20}
+  .modal-bg.show{display:grid;animation:fade .15s}
+  @keyframes fade{from{opacity:0}}
+  .modal{width:380px;background:var(--surface);border-radius:22px;box-shadow:var(--shadow-lg);padding:26px;text-align:center;animation:pop .2s}
+  @keyframes pop{from{transform:scale(.94);opacity:0}}
+  .modal .mi{width:54px;height:54px;border-radius:16px;margin:0 auto 14px;display:grid;place-items:center;background:var(--danger-soft);color:var(--danger)}
+  .modal .mi svg{width:26px;height:26px}
+  .modal h3{margin:0 0 6px;font-size:17px}
+  .modal p{margin:0 0 20px;color:var(--muted)}
+  .modal .row{display:flex;gap:10px}
+  .modal .row button{flex:1;height:44px;border-radius:12px;font-weight:600}
+  .modal .cancel{background:var(--surface-2);border:1px solid var(--line)}
+  .modal .del{background:var(--danger);color:#fff}
+  .empty-note{color:var(--muted);font-size:13px;margin-top:-4px;margin-bottom:14px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M5 7.5h9" stroke="#98BC28" stroke-width="3"/><path d="M9 13h6M9 17h4"/></svg></div>
+  <div><h1>Briefpapier</h1><p>Briefkopf flächenfüllend hinter deine PDFs legen</p></div>
+  <div class="spacer"></div>
+  <button class="btn-ghost" onclick="importieren()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Importieren</button>
+  <button class="btn-ghost" onclick="exportieren()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Exportieren</button>
+</header>
+
+<main>
+  <section class="section" id="bpSection">
+    <div class="section-head"><div class="step">1</div><h2>Briefpapier wählen</h2>
+      <span class="hint">Klicken zum Auswählen · Name anklicken zum Umbenennen · Doppelklick öffnet die PDF</span></div>
+    <div id="empty" class="empty-note" hidden>Noch kein Briefpapier – füge mit <b>+</b> dein erstes hinzu.</div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <div class="grid2">
+    <section class="section">
+      <div class="section-head"><div class="step">2</div><h2>Dokumente</h2>
+        <span class="hint" id="docHint"></span></div>
+      <div class="drop" id="drop">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6m-3-3h6"/></svg></div>
+        <div><b>Dateien hierher ziehen</b><small>Briefe, Rechnungen, Mahnungen – direkt aus Word, Excel oder als PDF/Bild</small>
+          <div class="formate"><span class="typ pdf">PDF</span><span class="typ text">WORD</span><span class="typ tabelle">EXCEL</span><span class="typ praes">PPT</span><span class="typ bild">JPG · PNG · GIF</span></div></div>
+        <button class="btn-ghost" onclick="dokumenteWaehlen()">Dateien auswählen</button>
+      </div>
+      <div class="files" id="files"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><div class="step">3</div><h2>Optionen</h2></div>
+      <div class="fill-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/><rect x="8" y="8" width="8" height="8" rx="1.5"/></svg>
+        Briefkopf wird immer randlos auf die ganze Seite gelegt – Seite für Seite.</div>
+      <div class="opt" data-k="oben"><div><b>Als Wasserzeichen darüber</b><small>Briefkopf über den Inhalt statt dahinter</small></div><div class="switch"></div></div>
+      <div class="opt" data-k="verhaeltnis"><div><b>Ohne Verzerren füllen</b><small>Proportionen behalten, Überstand wird abgeschnitten</small></div><div class="switch"></div></div>
+      <div class="opt" data-k="nur_erste"><div><b>Nur auf Seite 1</b><small>Folgeseiten bleiben ohne Briefkopf</small></div><div class="switch"></div></div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="summary" id="summary"></div>
+  <button class="btn-primary" id="go" onclick="erstellen()"></button>
+</footer>
+
+<div class="toast" id="toast"><div class="ti"></div><div><b id="tTitle"></b><small id="tText"></small><br><button class="link" id="tLink" hidden>Im Finder zeigen</button></div></div>
+
+<div class="modal-bg" id="modal"><div class="modal">
+  <div class="mi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></div>
+  <h3 id="mTitle"></h3><p>Deine Original-PDF bleibt erhalten.</p>
+  <div class="row"><button class="cancel" onclick="modal(false)">Abbrechen</button><button class="del" id="mDel">Entfernen</button></div>
+</div></div>
+
+<script>
+const I = {
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  minus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  save:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
+  swap:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg>',
+  err:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 7v6M12 17h.01"/></svg>',
+};
+const S = {bp:[], sel:0, docs:[], opt:{}, busy:false};
+const TYP = {pdf:['PDF','PDF'], text:['DOC','Textdokument · wird beim Speichern umgewandelt'],
+             tabelle:['XLS','Tabelle · wird beim Speichern umgewandelt'], praes:['PPT','Präsentation · wird beim Speichern umgewandelt'],
+             bild:['IMG','Bild · wird auf A4 gesetzt, Weiß wird durchsichtig']};
+let api;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function seitenText(n){ return n>=2 ? `${n} Seiten` : '1 Seite'; }
+
+function render(){
+  // Karten
+  const c = $('cards');
+  c.innerHTML = S.bp.map((b,i)=>`
+    <div class="card ${i===S.sel?'sel':''}" data-i="${i}" onclick="waehlen(${i})" ondblclick="oeffnen(${i},event)">
+      <button class="minus" title="Briefpapier entfernen" onclick="entfernenFragen(${i},event)">${I.minus}</button>
+      <div class="thumb">${b.vorschau?`<img src="${b.vorschau}" draggable="false">`:`<div class="missing">${b.fehlt?'Datei fehlt':'Keine Vorschau'}</div>`}</div>
+      <div class="check">${I.check}</div>
+      <input class="name" value="${esc(b.name)}" onclick="event.stopPropagation();waehlen(${i})"
+             onchange="umbenennen(${i},this.value)" onkeydown="if(event.key==='Enter')this.blur()">
+      <div class="meta"><span class="num">${i+1}</span><span class="chip" title="${b.seiten>=2?'Seite 1 = Seite 1, Seite 2 = Seite 2 …':'Eine Seite für alle Seiten'}">${seitenText(b.seiten)}</span>
+        <button class="swap" title="Andere PDF wählen" onclick="tauschen(${i},event)">${I.swap}</button></div>
+    </div>`).join('') + `
+    <div class="card add" onclick="hinzufuegen()"><div class="plus">${I.plus}</div><span>Briefpapier hinzufügen<br><small style="font-weight:500;color:var(--faint)">oder Datei hierher ziehen</small></span></div>`;
+  $('empty').hidden = S.bp.length>0;
+
+  // Dokumente
+  $('files').innerHTML = S.docs.map((d,i)=>`
+    <div class="file"><div class="typ ${d.art}">${TYP[d.art][0]}</div>
+      <div style="min-width:0"><div class="fn">${esc(d.name)}</div><div class="fs">${d.art==='pdf'?`${d.seiten} Seite${d.seiten===1?'':'n'}`:TYP[d.art][1]}</div></div>
+      <button class="x" title="Entfernen" onclick="docWeg(${i})">${I.x}</button></div>`).join('');
+  $('docHint').textContent = S.docs.length ? `${S.docs.length} ausgewählt` : '';
+
+  // Optionen
+  document.querySelectorAll('.opt').forEach(o=>o.querySelector('.switch').classList.toggle('on', !!S.opt[o.dataset.k]));
+
+  // Fusszeile
+  const b = S.bp[S.sel];
+  $('summary').innerHTML = b ? `${b.vorschau?`<img src="${b.vorschau}">`:''}<div><b>${esc(b.name)}</b><small>${S.docs.length||'Keine'} Dokument${S.docs.length===1?'':'e'} ausgewählt</small></div>`
+                             : `<div><b>Kein Briefpapier</b><small>Zuerst mit + hinzufügen</small></div>`;
+  const go = $('go');
+  go.disabled = !b || !S.docs.length || S.busy;
+  go.innerHTML = S.busy ? `<div class="spin"></div>${S.docs.some(d=>d.art!=='pdf')?'Wird umgewandelt …':'Wird erstellt …'}`
+               : `${I.save}${S.docs.length>1?`${S.docs.length} PDFs`:'PDF'} mit Briefpapier speichern`;
+}
+
+async function laden(st){
+  st = st || await api.status();
+  S.bp = st.briefpapiere; S.sel = st.auswahl; S.opt = st.optionen||{};
+  render();
+  if(st.fehler && st.fehler.length) toast('Nicht hinzugefügt', st.fehler.join('\n'), true);
+}
+async function waehlen(i){ if(S.sel===i) return; S.sel=i; render(); api.waehlen(i); }
+async function hinzufuegen(){ const st = await api.hinzufuegen(); laden(st); }
+async function tauschen(i,e){ e.stopPropagation(); laden(await api.tauschen(i)); }
+async function umbenennen(i,v){ S.bp[i].name=v; await api.umbenennen(i,v); render(); }
+function oeffnen(i,e){ if(e.target.closest('input,button')) return; api.briefpapier_oeffnen(i); }
+
+function entfernenFragen(i,e){
+  e.stopPropagation();
+  $('mTitle').textContent = `„${S.bp[i].name}“ entfernen?`;
+  $('mDel').onclick = async ()=>{ modal(false); laden(await api.entfernen(i)); toast('Briefpapier entfernt',''); };
+  modal(true);
+}
+function modal(on){ $('modal').classList.toggle('show',on); }
+
+function docsDazu(liste){
+  for(const d of liste) if(!S.docs.some(x=>x.pfad===d.pfad)) S.docs.push(d);
+  render();
+}
+async function dokumenteWaehlen(){ docsDazu(await api.dokumente_waehlen()); }
+function docWeg(i){ S.docs.splice(i,1); render(); }
+window.dateienAbgelegt = async pfade => {
+  if(zone==='bp'){ toast('Briefpapier wird hinzugefügt …',''); laden(await api.briefpapiere_ablegen(pfade)); }
+  else docsDazu(await api.dokument_info(pfade));
+};
+
+document.querySelectorAll('.opt').forEach(o=>o.onclick=()=>{
+  S.opt[o.dataset.k] = !S.opt[o.dataset.k]; render(); api.optionen(S.opt);
+});
+
+async function erstellen(){
+  if($('go').disabled) return;
+  S.busy=true; render();
+  try{
+    const r = await api.erstellen(S.sel, S.docs.map(d=>d.pfad), S.opt);
+    if(r.abgebrochen) return;
+    if(r.ok && r.ok.length){
+      toast(`${r.ok.length} PDF${r.ok.length>1?'s':''} gespeichert`,
+            `mit Briefpapier „${r.firma}“` + (r.fehler.length?`\n\nFehler:\n${r.fehler.join('\n')}`:''),
+            false, r.ok[0]);
+    } else toast('Nicht gespeichert', (r.fehler||[]).join('\n'), true);
+  } finally { S.busy=false; render(); }
+}
+
+async function exportieren(){
+  const r = await api.exportieren();
+  if(r.abgebrochen) return;
+  r.fehler ? toast('Export nicht möglich', r.fehler, true)
+           : toast(`${r.anzahl} Briefpapier${r.anzahl>1?'e':''} exportiert`, 'Auf dem anderen Mac: „Importieren“ wählen.');
+}
+async function importieren(){
+  const r = await api.importieren();
+  if(r.abgebrochen) return;
+  if(r.fehler) return toast('Import fehlgeschlagen', r.fehler, true);
+  await laden(); toast(`${r.anzahl} Briefpapier${r.anzahl===1?'':'e'} importiert`, '');
+}
+
+let tt;
+function toast(titel, text, fehler=false, finderPfad=null){
+  const t=$('toast'); t.classList.toggle('err',fehler);
+  t.querySelector('.ti').innerHTML = fehler?I.err:I.check;
+  $('tTitle').textContent=titel; $('tText').textContent=text;
+  const l=$('tLink'); l.hidden=!finderPfad; l.onclick=()=>api.im_finder_zeigen(finderPfad);
+  t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'), fehler?9000:6000);
+}
+
+// Drag & Drop (Optik; die Pfade liefert die App ueber dateienAbgelegt)
+// Ziehen auf "Briefpapier wählen" = neues Briefpapier, sonst = Dokument
+const drop=$('drop'), bpSec=$('bpSection'); let dc=0, zone='doc';
+function zoneAus(t){ zone = t && t.closest && t.closest('#bpSection') ? 'bp' : 'doc';
+  bpSec.classList.toggle('over', zone==='bp'); drop.classList.toggle('over', zone==='doc'); }
+function zoneWeg(){ bpSec.classList.remove('over'); drop.classList.remove('over'); }
+document.addEventListener('dragenter',e=>{e.preventDefault();dc++;zoneAus(e.target)});
+document.addEventListener('dragleave',()=>{if(--dc<=0){dc=0;zoneWeg()}});
+document.addEventListener('dragover',e=>{e.preventDefault();zoneAus(e.target)});
+document.addEventListener('drop',e=>{e.preventDefault();dc=0;zoneAus(e.target);zoneWeg()});
+
+// Tasten 1–9
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT') return;
+  const n=parseInt(e.key); if(n>=1 && n<=S.bp.length) waehlen(n-1);
+  if(e.key==='Escape') modal(false);
+});
+
+function start(a){ api=a; laden(); }
+if(window.pywebview && window.pywebview.api && window.pywebview.api.status) start(window.pywebview.api);
+else window.addEventListener('pywebviewready', ()=>start(window.pywebview.api));
+if(location.search.includes('demo')){
+  const s=document.createElement('script'); s.src='demo.js'; document.body.appendChild(s);
+}
+</script>
+</body>
+</html>
