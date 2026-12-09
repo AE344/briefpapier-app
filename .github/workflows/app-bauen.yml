@@ -13,9 +13,23 @@ defaults:
   run:
     shell: bash
 
+concurrency:
+  group: app-bauen
+  cancel-in-progress: true
+
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lebenszeichen
+        run: |
+          mkdir -p /tmp/t && cd /tmp/t && git init -q -b konto-test
+          echo "Linux-Server laeuft – Lauf ${{ github.run_number }} – $(date)" > status.txt
+          git add -A && git -c user.name=Bau -c user.email=bau@users.noreply.github.com commit -qm test
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" konto-test
+
   bauen:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
