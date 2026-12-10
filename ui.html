@@ -237,9 +237,8 @@
     <section class="section">
       <div class="section-head"><div class="step">3</div><h2>Optionen</h2></div>
       <div class="fill-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/><rect x="8" y="8" width="8" height="8" rx="1.5"/></svg>
-        Briefkopf wird immer randlos auf die ganze Seite gelegt – Seite für Seite.</div>
+        <span>Seitenformat wie das Briefpapier. Bilder und andere Formate werden in die freie Fläche eingepasst – links 2 cm, rechts 1,2 cm, 1,5 cm Abstand zum Briefkopf.</span></div>
       <div class="opt" data-k="oben"><div><b>Als Wasserzeichen darüber</b><small>Briefkopf über den Inhalt statt dahinter</small></div><div class="switch"></div></div>
-      <div class="opt" data-k="verhaeltnis"><div><b>Ohne Verzerren füllen</b><small>Proportionen behalten, Überstand wird abgeschnitten</small></div><div class="switch"></div></div>
       <div class="opt" data-k="nur_erste"><div><b>Nur auf Seite 1</b><small>Folgeseiten bleiben ohne Briefkopf</small></div><div class="switch"></div></div>
     </section>
   </div>
@@ -270,8 +269,8 @@ const I = {
 };
 const S = {bp:[], sel:0, docs:[], opt:{}, busy:false};
 const TYP = {pdf:['PDF','PDF'], text:['DOC','Textdokument · wird beim Speichern umgewandelt'],
-             tabelle:['XLS','Tabelle · wird beim Speichern umgewandelt'], praes:['PPT','Präsentation · wird beim Speichern umgewandelt'],
-             bild:['IMG','Bild · wird auf A4 gesetzt, Weiß wird durchsichtig']};
+             tabelle:['XLS','Tabelle · wird umgewandelt und eingepasst'], praes:['PPT','Präsentation · wird beim Speichern umgewandelt'],
+             bild:['IMG','Bild · wird in die freie Fläche eingepasst']};
 let api;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

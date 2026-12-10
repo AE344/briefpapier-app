@@ -8,7 +8,7 @@ ICON = "build/Briefpapier.icns" if os.path.exists("build/Briefpapier.icns") else
 a = Analysis(
     ["Briefpapier.py"],
     datas=[("ui.html", ".")],
-    hiddenimports=["webview.platforms.cocoa", "_version"],
+    hiddenimports=["webview.platforms.cocoa", "_version", "Quartz", "Foundation"],
     excludes=["tkinter"],
 )
 pyz = PYZ(a.pure)

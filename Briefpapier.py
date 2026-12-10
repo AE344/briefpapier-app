@@ -11,6 +11,10 @@ Ablauf:
      Der Briefkopf wird randlos ueber die ganze Seitenflaeche hinter jede
      Seite gelegt und als neue PDF gespeichert.
 
+Seitenformat = Format des Briefpapiers. Bilder und Dokumente in anderem Format
+werden in die freie weisse Flaeche eingepasst: links 2 cm, rechts 1,2 cm,
+1,5 cm Abstand zu Briefkopf und Fusszeile (werden automatisch erkannt).
+
 Briefpapier-PDF:
   - 1 Seite      -> auf allen Seiten
   - mehr Seiten  -> Seite 1 = Seite 1, Seite 2 = Seite 2 usw.;
@@ -108,19 +112,73 @@ def dateiname_sicher(text):
 
 
 # ============================================================ PDF hinterlegen
-def _transformation(bg, w, h, verhaeltnis):
-    from pypdf import Transformation
-    # Endformat (TrimBox) des Briefpapiers -> randlos auf die ganze Seite.
-    # Ohne TrimBox liefert pypdf automatisch CropBox bzw. MediaBox.
-    box = bg.trimbox
-    bw, bh = float(box.width), float(box.height)
-    bx, by = float(box.left), float(box.bottom)
-    sx, sy = w / bw, h / bh
-    if verhaeltnis:                      # Flaeche fuellen ohne Verzerren (Rand wird beschnitten)
-        sx = sy = max(sx, sy)
-    tx = (w - bw * sx) / 2 - bx * sx
-    ty = (h - bh * sy) / 2 - by * sy
-    return Transformation().scale(sx, sy).translate(tx, ty)
+CM = 72 / 2.54                 # 1 cm in Punkt
+RAND_LINKS = 2.0 * CM          # freie Flaeche: Abstand zum linken Rand
+RAND_RECHTS = 1.2 * CM         # Abstand zum rechten Rand
+ABSTAND_KOPF = 1.5 * CM        # Abstand unter dem Briefkopf
+ABSTAND_FUSS = 1.5 * CM        # Abstand ueber der Fusszeile (bzw. zum unteren Rand)
+TINTE = 225                    # Grauwert, ab dem ein Pixel als "bedruckt" gilt (0 = schwarz)
+
+
+def _seite_graustufen(pdf, index, dpi=72):
+    """Briefpapier-Seite als Graustufenbild rendern (macOS Quartz).
+    Gibt (breite, hoehe, bytes_pro_zeile, pixel) zurueck, Zeile 0 = oben."""
+    import Quartz
+    from Foundation import NSURL
+    doc = Quartz.CGPDFDocumentCreateWithURL(NSURL.fileURLWithPath_(str(pdf)))
+    page = Quartz.CGPDFDocumentGetPage(doc, index + 1)
+    box = Quartz.CGPDFPageGetBoxRect(page, Quartz.kCGPDFTrimBox)
+    s = dpi / 72
+    w, h = max(1, int(box.size.width * s)), max(1, int(box.size.height * s))
+    cs = Quartz.CGColorSpaceCreateDeviceGray()
+    ctx = Quartz.CGBitmapContextCreate(None, w, h, 8, 0, cs, Quartz.kCGImageAlphaNone)
+    Quartz.CGContextSetGrayFillColor(ctx, 1.0, 1.0)
+    Quartz.CGContextFillRect(ctx, Quartz.CGRectMake(0, 0, w, h))
+    Quartz.CGContextScaleCTM(ctx, s, s)
+    Quartz.CGContextTranslateCTM(ctx, -box.origin.x, -box.origin.y)
+    Quartz.CGContextDrawPDFPage(ctx, page)
+    img = Quartz.CGBitmapContextCreateImage(ctx)
+    daten = bytes(Quartz.CGDataProviderCopyData(Quartz.CGImageGetDataProvider(img)))
+    return w, h, Quartz.CGImageGetBytesPerRow(img), daten
+
+
+_flaechen_cache = {}
+
+
+def freie_flaeche(briefpapier_pdf, index, w, h):
+    """Freie weisse Flaeche einer Briefpapier-Seite in Punkt, gemessen von oben:
+    (kopf_unten, fuss_oben). Erkennt Briefkopf und Fusszeile durch Abtasten."""
+    try:
+        key = (str(briefpapier_pdf), Path(briefpapier_pdf).stat().st_mtime, index)
+    except OSError:
+        key = None
+    if key in _flaechen_cache:
+        return _flaechen_cache[key]
+    kopf, fuss = 0.0, h                       # ohne Erkennung: ganze Seite
+    try:
+        pw, ph, zeile, px = _seite_graustufen(briefpapier_pdf, index)
+        tinte = [min(px[y * zeile: y * zeile + pw]) < TINTE for y in range(ph)]
+        oben = [y for y in range(int(ph * 0.40)) if tinte[y]]          # Briefkopf: obere 40 %
+        unten = [y for y in range(int(ph * 0.75), ph) if tinte[y]]     # Fusszeile: untere 25 %
+        if oben:
+            kopf = (max(oben) + 1) / ph * h
+        if unten:
+            fuss = min(unten) / ph * h
+    except Exception as e:
+        print("Briefpapier konnte nicht abgetastet werden:", e)
+    _flaechen_cache[key] = (kopf, fuss)
+    return kopf, fuss
+
+
+def _einpassen(cw, ch, w, h, kopf, fuss):
+    """Skalierung und Lage, um ein cw x ch grosses Blatt in die freie Flaeche zu setzen
+    (oben buendig, waagrecht mittig)."""
+    x0, x1 = RAND_LINKS, w - RAND_RECHTS
+    y_oben = h - (kopf + ABSTAND_KOPF)                    # PDF-Koordinaten: 0 = unten
+    y_unten = (h - fuss) + ABSTAND_FUSS
+    bw, bh = max(x1 - x0, 1), max(y_oben - y_unten, 1)
+    s = min(bw / cw, bh / ch)
+    return s, x0 + (bw - cw * s) / 2, y_oben - ch * s
 
 
 def _weiss_durchsichtig(seite):
@@ -144,9 +202,14 @@ def _weiss_durchsichtig(seite):
 
 def briefkopf_hinterlegen(inhalt_pdf, briefkopf_pdf, ziel, oben=False,
                           verhaeltnis=False, nur_erste=False, weiss_durchsichtig=False):
-    from pypdf import PdfReader, PdfWriter, PageObject
+    """Jede Seite bekommt das Format des Briefpapiers.
+    - Inhalt im gleichen Format (z. B. A4-Brief aus Word): 1:1 uebernommen.
+    - Bilder und abweichende Formate: in die freie weisse Flaeche eingepasst
+      (links 2 cm, rechts 1,2 cm, 1,5 cm Abstand zu Briefkopf und Fusszeile).
+    - Briefpapier-Seite 1 -> Seite 1, Seite 2 -> Seite 2 …, danach die letzte."""
+    from pypdf import PdfReader, PdfWriter, PageObject, Transformation
 
-    bg_reader = PdfReader(str(briefkopf_pdf))
+    bg_seiten = PdfReader(str(briefkopf_pdf)).pages
     if weiss_durchsichtig:
         seiten = PdfWriter(clone_from=str(inhalt_pdf)).pages
     else:
@@ -156,36 +219,36 @@ def briefkopf_hinterlegen(inhalt_pdf, briefkopf_pdf, ziel, oben=False,
     for i, seite in enumerate(seiten):
         if seite.rotation:                       # Querformat korrekt behandeln
             seite.transfer_rotation_to_content()
-        w, h = float(seite.mediabox.width), float(seite.mediabox.height)
-        ox, oy = float(seite.mediabox.left), float(seite.mediabox.bottom)
+        bi = min(i, len(bg_seiten) - 1)
+        bg = bg_seiten[bi]
+        box = bg.trimbox                         # Endformat des Briefpapiers
+        w, h = float(box.width), float(box.height)
+        t_bg = Transformation().translate(-float(box.left), -float(box.bottom))
+        mit_bg = not (nur_erste and i > 0)
 
-        if nur_erste and i > 0:
-            writer.add_page(seite)
-            continue
+        cw, ch = float(seite.mediabox.width), float(seite.mediabox.height)
+        cx, cy = float(seite.mediabox.left), float(seite.mediabox.bottom)
+        gleich = abs(cw - w) < 3 and abs(ch - h) < 3 and not weiss_durchsichtig
+        t_inhalt = Transformation().translate(-cx, -cy)
+        if not gleich:
+            kopf, fuss = freie_flaeche(briefkopf_pdf, bi, w, h) if mit_bg else (0.0, h)
+            s, tx, ty = _einpassen(cw, ch, w, h, kopf, fuss)
+            t_inhalt = t_inhalt.scale(s, s).translate(tx, ty)
 
-        # Seite 1 -> Briefpapier-Seite 1, Seite 2 -> Seite 2 usw.;
-        # mehr Seiten als das Briefpapier hat -> letzte Briefpapier-Seite
-        bg = bg_reader.pages[min(i, len(bg_reader.pages) - 1)]
-        t = _transformation(bg, w, h, verhaeltnis).translate(ox, oy)
-
-        if oben:                                  # als Wasserzeichen darueber
-            seite.merge_transformed_page(bg, t)
-            writer.add_page(seite)
-        else:                                     # Briefkopf dahinter
-            if weiss_durchsichtig:
-                _weiss_durchsichtig(seite)
-            neu = PageObject.create_blank_page(width=w, height=h)
-            neu.mediabox.lower_left = (ox, oy)
-            neu.mediabox.upper_right = (ox + w, oy + h)
-            neu.merge_transformed_page(bg, t)
-            neu.merge_page(seite)
-            writer.add_page(neu)
+        neu = PageObject.create_blank_page(width=w, height=h)
+        if mit_bg and not oben:                  # Briefkopf dahinter
+            neu.merge_transformed_page(bg, t_bg)
+        if weiss_durchsichtig and mit_bg and not oben:
+            _weiss_durchsichtig(seite)
+        neu.merge_transformed_page(seite, t_inhalt)
+        if mit_bg and oben:                      # als Wasserzeichen darueber
+            neu.merge_transformed_page(bg, t_bg)
+        writer.add_page(neu)
 
     writer.compress_identical_objects()
     with open(ziel, "wb") as f:
         writer.write(f)
     return Path(ziel)
-
 
 
 # ============================================================ Umwandeln in PDF
@@ -196,45 +259,22 @@ PRAES = {".ppt", ".pptx", ".odp", ".key"}
 ALLE = {".pdf"} | BILD | TEXT | TABELLE | PRAES
 DATEITYPEN = ("Dokumente und Bilder (" + ";".join("*" + e for e in sorted(ALLE)) + ")",)
 
-A4_PT = (595.28, 841.89)      # A4 in Punkt
-
-
 def art(pfad):
     e = Path(pfad).suffix.lower()
     return ("pdf" if e == ".pdf" else "bild" if e in BILD else "text" if e in TEXT
             else "tabelle" if e in TABELLE else "praes" if e in PRAES else None)
 
 
-def _bild_auf_a4(roh_pdf, ziel):
-    """Bild-PDF (Seitengroesse = Bildgroesse) mittig auf A4 hoch/quer einpassen."""
-    from pypdf import PdfReader, PdfWriter, PageObject, Transformation
-    writer = PdfWriter()
-    for seite in PdfReader(str(roh_pdf)).pages:
-        w, h = float(seite.mediabox.width), float(seite.mediabox.height)
-        aw, ah = A4_PT if h >= w else A4_PT[::-1]
-        s = min(aw / w, ah / h)
-        neu = PageObject.create_blank_page(width=aw, height=ah)
-        neu.merge_transformed_page(seite, Transformation().translate(
-            -float(seite.mediabox.left), -float(seite.mediabox.bottom)).scale(s, s).translate(
-            (aw - w * s) / 2, (ah - h * s) / 2))
-        writer.add_page(neu)
-    with open(ziel, "wb") as f:
-        writer.write(f)
-
-
-def bild_zu_pdf(quelle, ziel, a4=True):
-    """Bild -> PDF ueber das macOS-Werkzeug 'sips' (JPG, PNG, GIF, HEIC, TIFF …).
-    a4=True: auf A4 eingepasst (fuer Dokumente), sonst Originalgroesse (Briefpapier)."""
+def bild_zu_pdf(quelle, ziel):
+    """Bild -> PDF (Seite = Bildgroesse) ueber das macOS-Werkzeug 'sips'
+    (JPG, PNG, GIF, HEIC, TIFF …). Eingepasst wird beim Hinterlegen."""
     with tempfile.TemporaryDirectory() as td:
         roh = Path(td) / "bild.pdf"
         subprocess.run(["sips", "-s", "format", "pdf", str(quelle), "--out", str(roh)],
                        capture_output=True, timeout=120)
         if not roh.exists() or roh.stat().st_size == 0:
             raise RuntimeError("Bild konnte nicht gelesen werden.")
-        if a4:
-            _bild_auf_a4(roh, ziel)
-        else:
-            shutil.copy2(roh, ziel)
+        shutil.copy2(roh, ziel)
     return Path(ziel)
 
 
@@ -360,7 +400,7 @@ def zu_pdf(quelle, ordner, briefpapier=False):
         raise RuntimeError(f"Dateityp {quelle.suffix or '?'} wird nicht unterstützt.")
     ziel = Path(ordner) / (quelle.stem + ".pdf")
     if a == "bild":
-        return bild_zu_pdf(quelle, ziel, a4=not briefpapier), True
+        return bild_zu_pdf(quelle, ziel), True
     return office_zu_pdf(quelle, ziel), False
 
 

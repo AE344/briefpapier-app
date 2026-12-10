@@ -35,6 +35,9 @@ jobs:
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" bau-protokoll
 
 
+      - name: Programm pruefen
+        run: python3 pruefen.py 2>&1 | tee -a bau.log
+
       - name: Python von python.org (Intel + Apple-Chip)
         run: |
           curl -fsSL -o py.pkg https://www.python.org/ftp/python/3.12.8/python-3.12.8-macos11.pkg
@@ -76,6 +79,14 @@ jobs:
         run: |
           dist/Briefpapier.app/Contents/MacOS/Briefpapier --version 2>&1 | tee -a bau.log
           dist/Briefpapier.app/Contents/MacOS/Briefpapier --version 2>&1 | grep -q "1.0.${{ github.run_number }}"
+
+      - name: Funktionstest (Briefpapier abtasten, Bild einpassen)
+        run: |
+          source venv/bin/activate
+          python -c "import Briefpapier as B; k,f=B.freie_flaeche('tests/briefpapier.pdf',0,595.28,841.89); print('Briefkopf endet bei',round(k/B.CM,2),'cm, Fusszeile beginnt bei',round(f/B.CM,2),'cm'); assert 2.0<k/B.CM<4.0 and 27.0<f/B.CM<29.5" 2>&1 | tee -a bau.log
+          mkdir -p testausgabe
+          dist/Briefpapier.app/Contents/MacOS/Briefpapier -b tests/briefpapier.pdf tests/bild.png -o testausgabe 2>&1 | tee -a bau.log
+          python -c "from pypdf import PdfReader; p=PdfReader('testausgabe/bild - briefpapier.pdf').pages[0]; w,h=float(p.mediabox.width),float(p.mediabox.height); print('Ergebnis',round(w),'x',round(h)); assert round(w)==595 and round(h)==842" 2>&1 | tee -a bau.log
 
       - name: DMG erstellen
         run: |
