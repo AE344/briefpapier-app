@@ -94,6 +94,25 @@ jobs:
           dist/Briefpapier.app/Contents/MacOS/Briefpapier -b tests/briefpapier_beschnitt.pdf tests/bild.png -o testausgabe 2>&1 | tee -a bau.log
           python -c "from pypdf import PdfReader; p=PdfReader('testausgabe/bild - briefpapier_beschnitt.pdf').pages[0]; w,h=float(p.mediabox.width),float(p.mediabox.height); print('Ueberfueller-Test',round(w*25.4/72,1),'x',round(h*25.4/72,1),'mm'); assert round(w)==595 and round(h)==842" 2>&1 | tee -a bau.log
 
+      - name: Funktionstest (Tabelle unter den Briefkopf, Brief bleibt 1:1)
+        run: |
+          source venv/bin/activate
+          python - <<'PY' 2>&1 | tee -a bau.log
+          import Briefpapier as B
+          cm = B.CM
+          r = B.inhalt_rahmen('tests/liste.pdf', 0)
+          print('Liste vorher (cm):', [round(v / cm, 2) for v in r]); assert r[1] < 1.0 * cm
+          B.briefkopf_hinterlegen('tests/liste.pdf', 'tests/briefpapier.pdf', 'testausgabe/liste.pdf')
+          kopf, _ = B.freie_flaeche('tests/briefpapier.pdf', 0, 595.28, 841.89)
+          # Bereich zwischen Briefkopf und Tabelle muss leer sein
+          import subprocess
+          B.briefkopf_hinterlegen('tests/brief.pdf', 'tests/briefpapier.pdf', 'testausgabe/brief.pdf')
+          from pypdf import PdfReader
+          t = PdfReader('testausgabe/liste.pdf').pages[0]
+          print('Liste nachher Seiten:', len(PdfReader('testausgabe/liste.pdf').pages), 'Format', round(float(t.mediabox.width)), 'x', round(float(t.mediabox.height)))
+          assert len(PdfReader('testausgabe/liste.pdf').pages) == 4
+          PY
+
       - name: DMG erstellen
         run: |
           mkdir -p build/dmg

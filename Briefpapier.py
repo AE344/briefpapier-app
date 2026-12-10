@@ -216,12 +216,43 @@ def _weiss_durchsichtig(seite):
     seite.replace_contents(cs)
 
 
+_SCHWELLE = bytes(0 if v < TINTE else 255 for v in range(256))
+
+
+def inhalt_rahmen(pdf, index):
+    """Wo steht auf einer Dokumentseite tatsaechlich etwas?
+    (links, oben, rechts, unten) in Punkt, gemessen von links oben; None = leer/unbekannt."""
+    try:
+        pw, ph, zeile, px = _seite_graustufen(pdf, index)
+    except Exception:
+        return None
+    from pypdf import PdfReader
+    box = PdfReader(str(pdf)).pages[index].trimbox
+    sx, sy = float(box.width) / pw, float(box.height) / ph
+    l, r, o, u = pw, -1, None, None
+    for y in range(ph):
+        z = px[y * zeile: y * zeile + pw].translate(_SCHWELLE)
+        a = z.find(b"\x00")
+        if a < 0:
+            continue
+        if o is None:
+            o = y
+        u = y
+        l, r = min(l, a), max(r, z.rfind(b"\x00"))
+    if o is None:
+        return None
+    return l * sx, o * sy, (r + 1) * sx, (u + 1) * sy
+
+
 def briefkopf_hinterlegen(inhalt_pdf, briefkopf_pdf, ziel, oben=False,
                           verhaeltnis=False, nur_erste=False, weiss_durchsichtig=False):
     """Jede Seite bekommt das Format des Briefpapiers.
-    - Inhalt im gleichen Format (z. B. A4-Brief aus Word): 1:1 uebernommen.
-    - Bilder und abweichende Formate: in die freie weisse Flaeche eingepasst
-      (links 2 cm, rechts 1,2 cm, 1,5 cm Abstand zu Briefkopf und Fusszeile).
+    - Dokument, dessen Inhalt Briefkopf, Fusszeile und Raender frei laesst
+      (z. B. A4-Brief aus Word): 1:1 uebernommen.
+    - Sonst (Inhalt ragt in den Briefkopf, anderes Format): der Inhalt wird in die
+      freie Flaeche eingepasst (links 2 cm, rechts 1,2 cm, 1,5 cm Abstand zu Briefkopf
+      und Fusszeile), oben links buendig, nur verkleinert, auf allen Seiten gleich gross.
+    - Bilder: als Ganzes in die freie Flaeche eingepasst.
     - Briefpapier-Seite 1 -> Seite 1, Seite 2 -> Seite 2 …, danach die letzte."""
     from pypdf import PdfReader, PdfWriter, PageObject, Transformation
 
@@ -232,38 +263,77 @@ def briefkopf_hinterlegen(inhalt_pdf, briefkopf_pdf, ziel, oben=False,
         seiten = PdfReader(str(inhalt_pdf)).pages
     writer = PdfWriter()
 
+    # ---- 1. Durchgang: Format, freie Flaeche und Inhalt jeder Seite bestimmen
+    info = []
     for i, seite in enumerate(seiten):
-        if seite.rotation:                       # Querformat korrekt behandeln
+        gedreht = bool(seite.rotation)
+        if gedreht:                              # Querformat korrekt behandeln
             seite.transfer_rotation_to_content()
         bi = min(i, len(bg_seiten) - 1)
         bg = bg_seiten[bi]
         el, eb, w, h = endformat(bg)             # Endformat (Ueberfueller abgeschnitten)
-        t_bg = Transformation().translate(-el, -eb)
         mit_bg = not (nur_erste and i > 0)
+        if mit_bg:
+            tb = bg.trimbox                      # abgetastet wird die ganze Seite inkl. Ueberfueller
+            kopf, fuss = freie_flaeche(briefkopf_pdf, bi, float(tb.width), float(tb.height))
+            versatz = float(tb.top) - (eb + h)   # Ueberfueller oben
+            kopf, fuss = max(kopf - versatz, 0.0), min(fuss - versatz, h)
+        else:
+            kopf, fuss = 0.0, h
+        rahmen = None if (weiss_durchsichtig or gedreht) else inhalt_rahmen(inhalt_pdf, i)
+        info.append(dict(bg=bg, el=el, eb=eb, w=w, h=h, mit_bg=mit_bg, kopf=kopf, fuss=fuss,
+                         rahmen=rahmen, cw=float(seite.mediabox.width), ch=float(seite.mediabox.height),
+                         cx=float(seite.mediabox.left), cy=float(seite.mediabox.bottom)))
 
-        cw, ch = float(seite.mediabox.width), float(seite.mediabox.height)
-        cx, cy = float(seite.mediabox.left), float(seite.mediabox.bottom)
-        gleich = abs(cw - w) < 3 and abs(ch - h) < 3 and not weiss_durchsichtig
-        t_inhalt = Transformation().translate(-cx, -cy)
-        if not gleich:
-            if mit_bg:
-                tb = bg.trimbox                  # abgetastet wird die ganze Seite inkl. Ueberfueller
-                kopf, fuss = freie_flaeche(briefkopf_pdf, bi, float(tb.width), float(tb.height))
-                versatz = (float(tb.top) - (eb + h))   # Ueberfueller oben
-                kopf, fuss = max(kopf - versatz, 0.0), min(fuss - versatz, h)
-            else:
-                kopf, fuss = 0.0, h
-            s, tx, ty = _einpassen(cw, ch, w, h, kopf, fuss)
+    # ---- Inhalt eines Dokuments (kein Bild): gemeinsamer Rahmen ueber alle Seiten
+    rahmen = [d["rahmen"] for d in info if d["rahmen"]]
+    gesamt = (min(r[0] for r in rahmen), min(r[1] for r in rahmen),
+              max(r[2] for r in rahmen), max(r[3] for r in rahmen)) if rahmen else None
+
+    def frei(d):                                 # freie Flaeche, gemessen von links oben
+        return (RAND_LINKS, d["kopf"] + ABSTAND_KOPF, d["w"] - RAND_RECHTS,
+                (d["fuss"] - ABSTAND_FUSS) if d["fuss"] < d["h"] else d["h"] - ABSTAND_FUSS)
+
+    def passt(d):
+        if not gesamt:
+            return abs(d["cw"] - d["w"]) < 3 and abs(d["ch"] - d["h"]) < 3
+        x0, y0, x1, y1 = frei(d)
+        gleich = abs(d["cw"] - d["w"]) < 3 and abs(d["ch"] - d["h"]) < 3
+        return gleich and gesamt[0] >= x0 - 2 and gesamt[2] <= x1 + 2 \
+            and (not d["mit_bg"] or gesamt[1] >= y0 - 2) and gesamt[3] <= y1 + 2
+
+    alles_passt = not weiss_durchsichtig and all(passt(d) for d in info)
+    s_gemeinsam = 1.0
+    if gesamt and not alles_passt:
+        bw, bh = max(gesamt[2] - gesamt[0], 1), max(gesamt[3] - gesamt[1], 1)
+        for d in info:
+            x0, y0, x1, y1 = frei(d)
+            s_gemeinsam = min(s_gemeinsam, (x1 - x0) / bw, max(y1 - y0, 1) / bh)
+
+    # ---- 2. Durchgang: Seiten zusammensetzen
+    for seite, d in zip(seiten, info):
+        w, h = d["w"], d["h"]
+        t_bg = Transformation().translate(-d["el"], -d["eb"])
+        t_inhalt = Transformation().translate(-d["cx"], -d["cy"])
+        if alles_passt:
+            pass                                 # 1:1
+        elif gesamt:                             # Inhaltsrahmen oben links in die freie Flaeche
+            x0, y0, _, _ = frei(d)
+            s = s_gemeinsam
+            t_inhalt = t_inhalt.scale(s, s).translate(x0 - gesamt[0] * s,
+                                                      (h - y0) - (d["ch"] - gesamt[1]) * s)
+        else:                                    # Bild / unbekannt: ganze Seite einpassen
+            s, tx, ty = _einpassen(d["cw"], d["ch"], w, h, d["kopf"], d["fuss"])
             t_inhalt = t_inhalt.scale(s, s).translate(tx, ty)
 
         neu = PageObject.create_blank_page(width=w, height=h)
-        if mit_bg and not oben:                  # Briefkopf dahinter
-            neu.merge_transformed_page(bg, t_bg)
-        if weiss_durchsichtig and mit_bg and not oben:
+        if d["mit_bg"] and not oben:             # Briefkopf dahinter
+            neu.merge_transformed_page(d["bg"], t_bg)
+        if weiss_durchsichtig and d["mit_bg"] and not oben:
             _weiss_durchsichtig(seite)
         neu.merge_transformed_page(seite, t_inhalt)
-        if mit_bg and oben:                      # als Wasserzeichen darueber
-            neu.merge_transformed_page(bg, t_bg)
+        if d["mit_bg"] and oben:                 # als Wasserzeichen darueber
+            neu.merge_transformed_page(d["bg"], t_bg)
         writer.add_page(neu)
 
     writer.compress_identical_objects()
