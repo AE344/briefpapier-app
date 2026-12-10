@@ -89,6 +89,9 @@
   .swap svg{width:15px;height:15px}
   .swap:hover{background:var(--accent-soft);color:var(--accent-ink)}
 
+  .card.zieht{opacity:.4}
+  .card.ziel-links{box-shadow:-6px 0 0 -1px var(--accent),var(--shadow-md)}
+  .card.ziel-rechts{box-shadow:6px 0 0 -1px var(--accent),var(--shadow-md)}
   .add{border:2px dashed var(--line);background:transparent;justify-content:center;align-items:center;gap:14px;min-height:100%}
   .add:hover{border-color:var(--accent);background:var(--accent-soft);box-shadow:none}
   .add .plus{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;color:#fff;
@@ -230,7 +233,7 @@
 <main>
   <section class="section" id="bpSection">
     <div class="section-head"><div class="step">1</div><h2>Briefpapier wählen</h2>
-      <span class="hint">Klicken zum Auswählen · Name anklicken zum Umbenennen · Doppelklick öffnet die PDF</span></div>
+      <span class="hint">Klicken zum Auswählen · Ziehen zum Sortieren · Doppelklick öffnet die PDF</span></div>
     <div id="empty" class="empty-note" hidden>Noch kein Briefpapier – füge mit <b>+</b> dein erstes hinzu.</div>
     <div class="cards" id="cards"></div>
   </section>
@@ -299,7 +302,9 @@ function render(){
   // Karten
   const c = $('cards');
   c.innerHTML = S.bp.map((b,i)=>`
-    <div class="card ${i===S.sel?'sel':''}" data-i="${i}" onclick="waehlen(${i})" ondblclick="oeffnen(${i},event)">
+    <div class="card ${i===S.sel?'sel':''}" data-i="${i}" onclick="waehlen(${i})" ondblclick="oeffnen(${i},event)"
+         draggable="true" ondragstart="kStart(event,${i})" ondragover="kUeber(event,${i})"
+         ondragleave="this.classList.remove('ziel-links','ziel-rechts')" ondrop="kAb(event,${i})" ondragend="kEnde()">
       <button class="minus" title="Briefpapier entfernen" onclick="entfernenFragen(${i},event)">${I.minus}</button>
       <div class="thumb">${b.vorschau?`<img src="${b.vorschau}" draggable="false">`:`<div class="missing">${b.fehlt?'Datei fehlt':'Keine Vorschau'}</div>`}</div>
       <div class="check">${I.check}</div>
@@ -372,8 +377,8 @@ function docWeg(i){ S.docs.splice(i,1); render(); }
 
 // Reihenfolge: Pfeile oder Ziehen am Griff
 function verschieben(i,d){ const j=i+d; if(j<0||j>=S.docs.length) return; [S.docs[i],S.docs[j]]=[S.docs[j],S.docs[i]]; render(); }
-let ziehIndex=null;
-function ziehStart(e,i){ ziehIndex=i; e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain','doc'); e.currentTarget.classList.add('zieht'); }
+let ziehIndex=null, internZieh=false;
+function ziehStart(e,i){ internZieh=true; ziehIndex=i; e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain','doc'); e.currentTarget.classList.add('zieht'); }
 function ziehUeber(e,i){
   if(ziehIndex===null) return; e.preventDefault(); e.stopPropagation();
   const r=e.currentTarget.getBoundingClientRect(), unten=e.clientY>r.top+r.height/2;
@@ -385,7 +390,29 @@ function ziehAb(e,i){
   const [d]=S.docs.splice(ziehIndex,1); if(ziehIndex<ziel) ziel--; S.docs.splice(ziel,0,d);
   ziehIndex=null; render();
 }
-function ziehEnde(){ ziehIndex=null; render(); }
+function ziehEnde(){ ziehIndex=null; internZieh=false; render(); }
+
+// Briefpapiere sortieren: Karte ziehen
+let karteZieh=null;
+function kStart(e,i){
+  if(e.target.closest && e.target.closest('input')){ e.preventDefault(); return; }
+  internZieh=true; karteZieh=i; e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain','karte');
+  e.currentTarget.classList.add('zieht');
+}
+function kUeber(e,i){
+  if(karteZieh===null) return; e.preventDefault(); e.stopPropagation();
+  const r=e.currentTarget.getBoundingClientRect(), rechts=e.clientX>r.left+r.width/2;
+  e.currentTarget.classList.toggle('ziel-links',!rechts); e.currentTarget.classList.toggle('ziel-rechts',rechts);
+}
+async function kAb(e,i){
+  if(karteZieh===null) return; e.preventDefault(); e.stopPropagation();
+  const r=e.currentTarget.getBoundingClientRect(); let ziel=e.clientX>r.left+r.width/2 ? i+1 : i;
+  const von=karteZieh; karteZieh=null; internZieh=false;
+  if(von<ziel) ziel--;
+  if(ziel===von){ render(); return; }
+  laden(await api.verschieben(von, ziel));
+}
+function kEnde(){ karteZieh=null; internZieh=false; render(); }
 window.dateienAbgelegt = async pfade => {
   if(zone==='bp'){ toast('Briefpapier wird hinzugefügt …',''); laden(await api.briefpapiere_ablegen(pfade)); }
   else docsDazu(await api.dokument_info(pfade));
@@ -437,10 +464,10 @@ const drop=$('drop'), bpSec=$('bpSection'); let dc=0, zone='doc';
 function zoneAus(t){ zone = t && t.closest && t.closest('#bpSection') ? 'bp' : 'doc';
   bpSec.classList.toggle('over', zone==='bp'); drop.classList.toggle('over', zone==='doc'); }
 function zoneWeg(){ bpSec.classList.remove('over'); drop.classList.remove('over'); }
-document.addEventListener('dragenter',e=>{if(ziehIndex!==null)return;e.preventDefault();dc++;zoneAus(e.target)});
-document.addEventListener('dragleave',()=>{if(ziehIndex!==null)return;if(--dc<=0){dc=0;zoneWeg()}});
-document.addEventListener('dragover',e=>{e.preventDefault();if(ziehIndex!==null)return;zoneAus(e.target)});
-document.addEventListener('drop',e=>{e.preventDefault();if(ziehIndex!==null)return;dc=0;zoneAus(e.target);zoneWeg()});
+document.addEventListener('dragenter',e=>{if(internZieh)return;e.preventDefault();dc++;zoneAus(e.target)});
+document.addEventListener('dragleave',()=>{if(internZieh)return;if(--dc<=0){dc=0;zoneWeg()}});
+document.addEventListener('dragover',e=>{e.preventDefault();if(internZieh)return;zoneAus(e.target)});
+document.addEventListener('drop',e=>{e.preventDefault();if(internZieh)return;dc=0;zoneAus(e.target);zoneWeg()});
 
 // Tasten 1–9
 document.addEventListener('keydown',e=>{

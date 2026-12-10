@@ -630,10 +630,14 @@ class Api:
         return True
 
     def verschieben(self, von, nach):
+        """Briefpapier an eine neue Position ziehen; die Auswahl bleibt beim gewaehlten Briefpapier."""
         with self._lock:
-            f = self._firmen.pop(von)
-            self._firmen.insert(nach, f)
-            self._daten["zuletzt"] = nach
+            liste = self._firmen
+            gewaehlt = liste[min(self._daten.get("zuletzt", 0), len(liste) - 1)] if liste else None
+            f = liste.pop(int(von))
+            liste.insert(max(0, min(int(nach), len(liste))), f)
+            if gewaehlt is not None:
+                self._daten["zuletzt"] = next(k for k, x in enumerate(liste) if x is gewaehlt)
         self._speichern()
         return self.status()
 
