@@ -199,6 +199,12 @@ DATEITYPEN = ("Dokumente und Bilder (" + ";".join("*" + e for e in sorted(ALLE))
 A4_PT = (595.28, 841.89)      # A4 in Punkt
 
 
+def art(pfad):
+    e = Path(pfad).suffix.lower()
+    return ("pdf" if e == ".pdf" else "bild" if e in BILD else "text" if e in TEXT
+            else "tabelle" if e in TABELLE else "praes" if e in PRAES else None)
+
+
 def _bild_auf_a4(roh_pdf, ziel):
     """Bild-PDF (Seitengroesse = Bildgroesse) mittig auf A4 hoch/quer einpassen."""
     from pypdf import PdfReader, PdfWriter, PageObject, Transformation
