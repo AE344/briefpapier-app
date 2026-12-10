@@ -637,41 +637,67 @@ class Api:
     def dokumente_waehlen(self):
         return self.dokument_info(self._waehle_dateien(mehrere=True))
 
+    def _ein_dokument(self, q, bg, z, opt):
+        """Ein Dokument (PDF, Word, Bild …) mit Briefpapier als PDF nach z schreiben."""
+        with tempfile.TemporaryDirectory() as td:
+            pdf, durchsichtig = zu_pdf(q, td)      # Word, Excel, Bild … -> PDF
+            briefkopf_hinterlegen(pdf, bg, z,
+                                  oben=bool(opt.get("oben")),
+                                  nur_erste=bool(opt.get("nur_erste")),
+                                  weiss_durchsichtig=durchsichtig)
+
     def erstellen(self, i, pfade, opt):
+        """pfade in der Reihenfolge der Liste. opt["zusammen"]: alles in EINE PDF."""
         f = self._firmen[i]
         bg = pfad(f)
         if not bg.exists():
             return {"fehler": [f"Briefpapier „{f['name']}“ fehlt – bitte neu wählen."], "ok": []}
         endung = dateiname_sicher(f["name"])
         quellen = [Path(p) for p in pfade]
+        zusammen = bool(opt.get("zusammen")) and len(quellen) > 1
 
-        if len(quellen) == 1:
-            z = self._dialog("save", directory=str(quellen[0].parent),
-                             save_filename=f"{quellen[0].stem} - {endung}.pdf")
+        if len(quellen) == 1 or zusammen:
+            name = f"{quellen[0].stem} - {endung}.pdf" if not zusammen \
+                else f"{quellen[0].stem} und {len(quellen) - 1} weitere - {endung}.pdf"
+            z = self._dialog("save", directory=str(quellen[0].parent), save_filename=name)
             if not z:
                 return {"abgebrochen": True}
             ziel = Path(z[0])
             if ziel.suffix.lower() != ".pdf":
                 ziel = ziel.with_suffix(".pdf")
-            ziele = [(quellen[0], ziel)]
         else:
             d = self._dialog("folder", directory=str(quellen[0].parent))
             if not d:
                 return {"abgebrochen": True}
-            ziele = [(q, Path(d[0]) / f"{q.stem} - {endung}.pdf") for q in quellen]
 
         ok, fehler = [], []
+        if zusammen:
+            from pypdf import PdfWriter
+            writer = PdfWriter()
+            with tempfile.TemporaryDirectory() as td:
+                for n, q in enumerate(quellen):
+                    try:
+                        teil = Path(td) / f"teil{n}.pdf"
+                        self._ein_dokument(q, bg, teil, opt)
+                        writer.append(str(teil))
+                    except Exception as e:
+                        fehler.append(f"{q.name}: {e}")
+                if len(writer.pages):
+                    if any(ziel.resolve() == q.resolve() for q in quellen):
+                        return {"ok": [], "fehler": ["Ziel ist dieselbe Datei wie ein Original"]}
+                    with open(ziel, "wb") as fh:
+                        writer.write(fh)
+                    ok.append(str(ziel))
+            return {"ok": ok, "fehler": fehler, "firma": f["name"], "zusammen": True,
+                    "anzahl": len(quellen) - len(fehler)}
+
+        ziele = [(quellen[0], ziel)] if len(quellen) == 1 else \
+            [(q, Path(d[0]) / f"{q.stem} - {endung}.pdf") for q in quellen]
         for q, z in ziele:
             try:
                 if z.resolve() == q.resolve():
                     raise RuntimeError("Ziel ist dieselbe Datei wie das Original")
-                with tempfile.TemporaryDirectory() as td:
-                    pdf, durchsichtig = zu_pdf(q, td)      # Word, Excel, Bild … -> PDF
-                    briefkopf_hinterlegen(pdf, bg, z,
-                                          oben=bool(opt.get("oben")),
-                                          verhaeltnis=bool(opt.get("verhaeltnis")),
-                                          nur_erste=bool(opt.get("nur_erste")),
-                                          weiss_durchsichtig=durchsichtig)
+                self._ein_dokument(q, bg, z, opt)
                 ok.append(str(z))
             except Exception as e:
                 fehler.append(f"{q.name}: {e}")
