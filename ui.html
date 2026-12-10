@@ -184,6 +184,16 @@
   .modal .row button{flex:1;height:44px;border-radius:12px;font-weight:600}
   .modal .cancel{background:var(--surface-2);border:1px solid var(--line)}
   .modal .del{background:var(--danger);color:#fff}
+  .update{margin:12px 32px 0;padding:12px 14px 12px 18px;border-radius:16px;background:var(--accent-soft);color:var(--accent-ink);
+          display:flex;align-items:center;gap:14px;border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);animation:in .3s ease}
+  .update svg{width:22px;height:22px;flex:none}
+  .update b{display:block;color:var(--text)}
+  .update small{color:var(--muted)}
+  .btn-update{margin-left:auto;height:40px;padding:0 20px;border-radius:12px;color:#fff;font-weight:700;white-space:nowrap;
+              display:inline-flex;align-items:center;gap:8px;background:linear-gradient(135deg,var(--accent),var(--accent-2));
+              box-shadow:0 6px 16px rgba(110,154,18,.35);text-shadow:0 1px 1px rgba(40,60,0,.35)}
+  .btn-update:disabled{opacity:.7;cursor:default}
+  .ver{color:var(--faint)}
   .empty-note{color:var(--muted);font-size:13px;margin-top:-4px;margin-bottom:14px}
 </style>
 </head>
@@ -191,11 +201,17 @@
 
 <header>
   <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M5 7.5h9" stroke="#98BC28" stroke-width="3"/><path d="M9 13h6M9 17h4"/></svg></div>
-  <div><h1>Briefpapier</h1><p>Briefkopf flächenfüllend hinter deine PDFs legen</p></div>
+  <div><h1>Briefpapier</h1><p>Briefkopf flächenfüllend hinter deine PDFs legen <span class="ver" id="ver"></span></p></div>
   <div class="spacer"></div>
   <button class="btn-ghost" onclick="importieren()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Importieren</button>
   <button class="btn-ghost" onclick="exportieren()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Exportieren</button>
 </header>
+
+<div class="update" id="update" hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+  <div><b>Neue Version <span id="uVer"></span> verfügbar</b><small>Ein Klick genügt – deine Briefpapiere und Einstellungen bleiben erhalten.</small></div>
+  <button class="btn-update" id="uBtn" onclick="aktualisieren()">Jetzt aktualisieren</button>
+</div>
 
 <main>
   <section class="section" id="bpSection">
@@ -301,6 +317,7 @@ function render(){
 async function laden(st){
   st = st || await api.status();
   S.bp = st.briefpapiere; S.sel = st.auswahl; S.opt = st.optionen||{};
+  if(st.version && st.version!=='0.0.0') $('ver').textContent = `· Version ${st.version}`;
   render();
   if(st.fehler && st.fehler.length) toast('Nicht hinzugefügt', st.fehler.join('\n'), true);
 }
@@ -387,7 +404,18 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape') modal(false);
 });
 
-function start(a){ api=a; laden(); }
+async function updatePruefen(){
+  try{ const u = await api.update_pruefen(); if(u.neu){ $('uVer').textContent = u.version; $('update').hidden = false; } }catch(e){}
+}
+async function aktualisieren(){
+  const b=$('uBtn'); b.disabled=true; b.innerHTML='<div class="spin"></div>Wird geladen …';
+  const r = await api.update_installieren();
+  if(r.fehler){ toast('Aktualisierung fehlgeschlagen', r.fehler, true); b.disabled=false; b.textContent='Erneut versuchen'; }
+  else if(r.manuell){ toast('Neue Version geladen', 'Bitte „Briefpapier“ aus dem geöffneten Fenster in „Programme“ ziehen und ersetzen.'); b.disabled=false; b.textContent='Jetzt aktualisieren'; }
+  else b.innerHTML='<div class="spin"></div>Startet neu …';
+}
+
+function start(a){ api=a; laden(); updatePruefen(); }
 if(window.pywebview && window.pywebview.api && window.pywebview.api.status) start(window.pywebview.api);
 else window.addEventListener('pywebviewready', ()=>start(window.pywebview.api));
 if(location.search.includes('demo')){

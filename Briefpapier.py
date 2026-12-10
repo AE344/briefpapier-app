@@ -29,7 +29,9 @@ Ohne Fenster:  python3 Briefpapier.py --firma 2 Rechnung.pdf [-o Zielordner]
 import argparse
 import base64
 import json
+import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -42,6 +44,12 @@ APPDIR = Path.home() / "Library" / "Application Support" / "Briefpapier"
 STORE = APPDIR / "Briefpapiere"
 CONFIG = APPDIR / "firmen.json"
 VORSCHAU_H = 424          # Pixelhoehe der Vorschaubilder (Retina)
+UPDATE_REPO = "AE344/briefpapier-app"   # hier liegen die fertigen Versionen (Releases)
+
+try:                      # beim Bauen auf GitHub erzeugt
+    from _version import VERSION
+except Exception:
+    VERSION = "0.0.0"
 
 
 def ressource(name):
@@ -391,6 +399,61 @@ def vorschau_dataurl(pdf):
     return url
 
 
+# ============================================================ Automatische Aktualisierung
+def _version_tuple(v):
+    return tuple(int(x) for x in re.findall(r"\d+", str(v))) or (0,)
+
+
+def _curl(args, timeout=60):
+    """macOS-eigenes curl: nutzt die Zertifikate des Systems, setzt keine Quarantaene."""
+    return subprocess.run(["/usr/bin/curl", "-fsSL", "--max-time", str(timeout), *args],
+                          capture_output=True, timeout=timeout + 10)
+
+
+def neueste_version():
+    try:
+        r = _curl(["-H", "Accept: application/vnd.github+json",
+                   f"https://api.github.com/repos/{UPDATE_REPO}/releases/latest"], 15)
+        if r.returncode:
+            return None
+        d = json.loads(r.stdout)
+    except Exception:
+        return None
+    url = next((a.get("browser_download_url") for a in d.get("assets", [])
+                if str(a.get("name", "")).lower().endswith(".dmg")), None)
+    return {"version": str(d.get("tag_name", "")).lstrip("v"), "url": url}
+
+
+def app_bundle():
+    """Pfad der laufenden Briefpapier.app (nur in der gebauten App)."""
+    if not getattr(sys, "frozen", False):
+        return None
+    for teil in Path(sys.executable).resolve().parents:
+        if teil.suffix == ".app":
+            return teil
+    return None
+
+
+def update_skript(pid, dmg, app, arbeit):
+    """Shell-Skript: wartet bis die App beendet ist, tauscht sie aus, startet neu."""
+    q = shlex.quote
+    return f"""#!/bin/bash
+while kill -0 {pid} 2>/dev/null; do sleep 0.5; done
+MNT=$(mktemp -d)
+if hdiutil attach -nobrowse -readonly -mountpoint "$MNT" {q(str(dmg))} >/dev/null; then
+  ZIEL={q(str(app))}
+  if ditto "$MNT/Briefpapier.app" "$ZIEL.neu"; then
+    rm -rf "$ZIEL" && mv "$ZIEL.neu" "$ZIEL"
+  fi
+  rm -rf "$ZIEL.neu"
+  hdiutil detach "$MNT" -quiet
+  xattr -cr "$ZIEL" 2>/dev/null
+fi
+open {q(str(app))}
+rm -rf {q(str(arbeit))}
+"""
+
+
 # ============================================================ Schnittstelle zur Oberflaeche
 class Api:
     """Alle Funktionen, die ui.html ueber window.pywebview.api.* aufruft."""
@@ -430,7 +493,7 @@ class Api:
                 p = pfad(f)
                 karten.append({"name": f["name"], "vorschau": vorschau_dataurl(p),
                                "seiten": seitenzahl(p), "fehlt": not p.exists()})
-            return {"briefpapiere": karten,
+            return {"briefpapiere": karten, "version": VERSION,
                     "auswahl": min(self._daten.get("zuletzt", 0), max(len(karten) - 1, 0)),
                     "optionen": self._daten["optionen"]}
 
@@ -568,6 +631,35 @@ class Api:
                 fehler.append(f"{q.name}: {e}")
         return {"ok": ok, "fehler": fehler, "firma": f["name"]}
 
+    # ---- Aktualisierung
+    def update_pruefen(self):
+        info = neueste_version()
+        if not info or not info["url"]:
+            return {"neu": False, "aktuell": VERSION}
+        neu = app_bundle() is not None and _version_tuple(info["version"]) > _version_tuple(VERSION)
+        return {"neu": neu, "version": info["version"], "aktuell": VERSION}
+
+    def update_installieren(self):
+        info = neueste_version()
+        if not info or not info["url"]:
+            return {"fehler": "Keine neue Version gefunden. Bitte Internetverbindung prüfen."}
+        arbeit = Path(tempfile.mkdtemp(prefix="briefpapier-update-"))
+        dmg = arbeit / "Briefpapier.dmg"
+        r = _curl(["-o", str(dmg), info["url"]], 600)
+        if r.returncode or not dmg.exists() or dmg.stat().st_size == 0:
+            return {"fehler": "Download fehlgeschlagen. Bitte Internetverbindung prüfen."}
+        app = app_bundle()
+        # Nicht in "Programme" installiert oder keine Schreibrechte -> von Hand austauschen
+        if app is None or "AppTranslocation" in str(app) or not os.access(app.parent, os.W_OK):
+            subprocess.run(["open", str(dmg)])
+            return {"manuell": True}
+        skript = arbeit / "update.sh"
+        skript.write_text(update_skript(os.getpid(), dmg, app, arbeit), encoding="utf-8")
+        subprocess.Popen(["/bin/bash", str(skript)], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        threading.Timer(0.8, lambda: self.window.destroy()).start()   # App beenden -> Austausch
+        return {"ok": True}
+
     def im_finder_zeigen(self, p):
         subprocess.run(["open", "-R", p])
 
@@ -649,6 +741,7 @@ def main():
     ap.add_argument("--oben", action="store_true")
     ap.add_argument("--seitenverhaeltnis", action="store_true")
     ap.add_argument("--nur-erste", action="store_true")
+    ap.add_argument("--version", action="version", version=f"Briefpapier {VERSION}")
     a, _ = ap.parse_known_args()      # macOS haengt beim App-Start eigene Argumente an
 
     if not a.firma and not a.briefkopf:

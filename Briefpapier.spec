@@ -8,7 +8,7 @@ ICON = "build/Briefpapier.icns" if os.path.exists("build/Briefpapier.icns") else
 a = Analysis(
     ["Briefpapier.py"],
     datas=[("ui.html", ".")],
-    hiddenimports=["webview.platforms.cocoa"],
+    hiddenimports=["webview.platforms.cocoa", "_version"],
     excludes=["tkinter"],
 )
 pyz = PYZ(a.pure)
@@ -22,8 +22,8 @@ app = BUNDLE(
     bundle_identifier="at.egger.briefpapier",
     info_plist={
         "CFBundleDisplayName": "Briefpapier",
-        "CFBundleShortVersionString": "1.0",
-        "CFBundleVersion": "1",
+        "CFBundleShortVersionString": os.environ.get("BP_VERSION", "1.0"),
+        "CFBundleVersion": os.environ.get("BP_VERSION", "1"),
         "LSMinimumSystemVersion": "11.0",
         "NSHighResolutionCapable": True,
         "NSRequiresAquaSystemAppearance": False,   # Dunkelmodus erlauben

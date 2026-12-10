@@ -18,16 +18,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Lebenszeichen
-        run: |
-          mkdir -p /tmp/t && cd /tmp/t && git init -q -b konto-test
-          echo "Linux-Server laeuft – Lauf ${{ github.run_number }} – $(date)" > status.txt
-          git add -A && git -c user.name=Bau -c user.email=bau@users.noreply.github.com commit -qm test
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" konto-test
-
   bauen:
     runs-on: macos-15-intel
     steps:
@@ -70,6 +60,11 @@ jobs:
           done
           iconutil -c icns build/Briefpapier.iconset -o build/Briefpapier.icns
 
+      - name: Versionsnummer setzen
+        run: |
+          echo 'VERSION = "1.0.${{ github.run_number }}"' > _version.py
+          echo "BP_VERSION=1.0.${{ github.run_number }}" >> "$GITHUB_ENV"
+
       - name: App bauen (Universal)
         run: |
           source venv/bin/activate
@@ -79,7 +74,8 @@ jobs:
 
       - name: Kurztest
         run: |
-          dist/Briefpapier.app/Contents/MacOS/Briefpapier --help 2>&1 | tee -a bau.log
+          dist/Briefpapier.app/Contents/MacOS/Briefpapier --version 2>&1 | tee -a bau.log
+          dist/Briefpapier.app/Contents/MacOS/Briefpapier --version 2>&1 | grep -q "1.0.${{ github.run_number }}"
 
       - name: DMG erstellen
         run: |
