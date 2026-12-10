@@ -11,7 +11,8 @@ Ablauf:
      Der Briefkopf wird randlos ueber die ganze Seitenflaeche hinter jede
      Seite gelegt und als neue PDF gespeichert.
 
-Seitenformat = Format des Briefpapiers. Bilder und Dokumente in anderem Format
+Seitenformat = Format des Briefpapiers. Briefpapier mit Ueberfueller (Beschnitt bis
+6 mm je Seite) wird automatisch auf A4 (210 x 297 mm) zugeschnitten. Bilder und Dokumente in anderem Format
 werden in die freie weisse Flaeche eingepasst: links 2 cm, rechts 1,2 cm,
 1,5 cm Abstand zu Briefkopf und Fusszeile (werden automatisch erkannt).
 
@@ -118,6 +119,21 @@ RAND_RECHTS = 1.2 * CM         # Abstand zum rechten Rand
 ABSTAND_KOPF = 1.5 * CM        # Abstand unter dem Briefkopf
 ABSTAND_FUSS = 1.5 * CM        # Abstand ueber der Fusszeile (bzw. zum unteren Rand)
 TINTE = 225                    # Grauwert, ab dem ein Pixel als "bedruckt" gilt (0 = schwarz)
+A4 = (210 * CM / 10, 297 * CM / 10)   # 210 x 297 mm in Punkt
+UEBERFUELLER_MAX = 6 * CM / 10        # bis 6 mm Ueberfueller je Seite wird abgeschnitten
+
+
+def endformat(bg):
+    """Endformat einer Briefpapier-Seite als (links, unten, breite, hoehe) in Punkt.
+    Hat die PDF umlaufend Ueberfueller (Beschnitt, z. B. 1-2 mm) und ist sonst A4,
+    wird mittig auf genau 210 x 297 mm (bzw. quer) zugeschnitten."""
+    t = bg.trimbox                      # ohne TrimBox: CropBox bzw. MediaBox
+    l, b, w, h = float(t.left), float(t.bottom), float(t.width), float(t.height)
+    for aw, ah in (A4, A4[::-1]):
+        dw, dh = w - aw, h - ah
+        if max(dw, dh) > 0.5 and -0.5 <= dw <= 2 * UEBERFUELLER_MAX and -0.5 <= dh <= 2 * UEBERFUELLER_MAX:
+            return l + dw / 2, b + dh / 2, aw, ah
+    return l, b, w, h
 
 
 def _seite_graustufen(pdf, index, dpi=72):
@@ -221,9 +237,8 @@ def briefkopf_hinterlegen(inhalt_pdf, briefkopf_pdf, ziel, oben=False,
             seite.transfer_rotation_to_content()
         bi = min(i, len(bg_seiten) - 1)
         bg = bg_seiten[bi]
-        box = bg.trimbox                         # Endformat des Briefpapiers
-        w, h = float(box.width), float(box.height)
-        t_bg = Transformation().translate(-float(box.left), -float(box.bottom))
+        el, eb, w, h = endformat(bg)             # Endformat (Ueberfueller abgeschnitten)
+        t_bg = Transformation().translate(-el, -eb)
         mit_bg = not (nur_erste and i > 0)
 
         cw, ch = float(seite.mediabox.width), float(seite.mediabox.height)
@@ -231,7 +246,13 @@ def briefkopf_hinterlegen(inhalt_pdf, briefkopf_pdf, ziel, oben=False,
         gleich = abs(cw - w) < 3 and abs(ch - h) < 3 and not weiss_durchsichtig
         t_inhalt = Transformation().translate(-cx, -cy)
         if not gleich:
-            kopf, fuss = freie_flaeche(briefkopf_pdf, bi, w, h) if mit_bg else (0.0, h)
+            if mit_bg:
+                tb = bg.trimbox                  # abgetastet wird die ganze Seite inkl. Ueberfueller
+                kopf, fuss = freie_flaeche(briefkopf_pdf, bi, float(tb.width), float(tb.height))
+                versatz = (float(tb.top) - (eb + h))   # Ueberfueller oben
+                kopf, fuss = max(kopf - versatz, 0.0), min(fuss - versatz, h)
+            else:
+                kopf, fuss = 0.0, h
             s, tx, ty = _einpassen(cw, ch, w, h, kopf, fuss)
             t_inhalt = t_inhalt.scale(s, s).translate(tx, ty)
 

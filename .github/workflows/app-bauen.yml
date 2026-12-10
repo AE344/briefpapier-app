@@ -88,6 +88,12 @@ jobs:
           dist/Briefpapier.app/Contents/MacOS/Briefpapier -b tests/briefpapier.pdf tests/bild.png -o testausgabe 2>&1 | tee -a bau.log
           python -c "from pypdf import PdfReader; p=PdfReader('testausgabe/bild - briefpapier.pdf').pages[0]; w,h=float(p.mediabox.width),float(p.mediabox.height); print('Ergebnis',round(w),'x',round(h)); assert round(w)==595 and round(h)==842" 2>&1 | tee -a bau.log
 
+      - name: Funktionstest (Briefpapier mit 2 mm Ueberfueller -> A4)
+        run: |
+          source venv/bin/activate
+          dist/Briefpapier.app/Contents/MacOS/Briefpapier -b tests/briefpapier_beschnitt.pdf tests/bild.png -o testausgabe 2>&1 | tee -a bau.log
+          python -c "from pypdf import PdfReader; p=PdfReader('testausgabe/bild - briefpapier_beschnitt.pdf').pages[0]; w,h=float(p.mediabox.width),float(p.mediabox.height); print('Ueberfueller-Test',round(w*25.4/72,1),'x',round(h*25.4/72,1),'mm'); assert round(w)==595 and round(h)==842" 2>&1 | tee -a bau.log
+
       - name: DMG erstellen
         run: |
           mkdir -p build/dmg
