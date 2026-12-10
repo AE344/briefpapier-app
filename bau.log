@@ -1,0 +1,177 @@
+Pruefung ok: keine fehlenden Namen
+installer: Package name is Python
+installer: Upgrading at base path /
+installer: The upgrade was successful.
+Requirement already satisfied: pip in ./venv/lib/python3.12/site-packages (24.3.1)
+Collecting pip
+  Downloading pip-26.3.1-py3-none-any.whl.metadata (4.6 kB)
+Downloading pip-26.3.1-py3-none-any.whl (2.0 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 50.3 MB/s eta 0:00:00
+Installing collected packages: pip
+  Attempting uninstall: pip
+    Found existing installation: pip 24.3.1
+    Uninstalling pip-24.3.1:
+      Successfully uninstalled pip-24.3.1
+Successfully installed pip-26.3.1
+Collecting pyinstaller
+  Downloading pyinstaller-6.22.3-py3-none-macosx_10_13_universal2.whl.metadata (8.5 kB)
+Collecting pypdf
+  Downloading pypdf-7.3.1-py3-none-any.whl.metadata (7.6 kB)
+Collecting pywebview
+  Downloading pywebview-6.2.1-py3-none-any.whl.metadata (4.9 kB)
+Collecting altgraph (from pyinstaller)
+  Downloading altgraph-0.17.5-py2.py3-none-any.whl.metadata (7.5 kB)
+Collecting macholib>=1.8 (from pyinstaller)
+  Downloading macholib-1.16.4-py2.py3-none-any.whl.metadata (12 kB)
+Collecting packaging>=22.0 (from pyinstaller)
+  Downloading packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+Collecting pyinstaller-hooks-contrib>=2026.7 (from pyinstaller)
+  Downloading pyinstaller_hooks_contrib-2026.11-py3-none-any.whl.metadata (16 kB)
+Collecting setuptools>=42.0.0 (from pyinstaller)
+  Downloading setuptools-84.2.1-py3-none-any.whl.metadata (6.6 kB)
+Collecting pyobjc-core>=9.0 (from pywebview)
+  Downloading pyobjc_core-13.1-cp312-cp312-macosx_10_13_universal2.whl.metadata (2.8 kB)
+Collecting pyobjc-framework-Cocoa>=9.0 (from pywebview)
+  Downloading pyobjc_framework_cocoa-13.1-cp312-cp312-macosx_10_13_universal2.whl.metadata (2.6 kB)
+Collecting pyobjc-framework-Quartz>=9.0 (from pywebview)
+  Downloading pyobjc_framework_quartz-13.1-cp312-cp312-macosx_10_13_universal2.whl.metadata (3.6 kB)
+Collecting pyobjc-framework-WebKit>=9.0 (from pywebview)
+  Downloading pyobjc_framework_webkit-13.1-cp312-cp312-macosx_10_13_universal2.whl.metadata (2.7 kB)
+Collecting pyobjc-framework-security>=9.0 (from pywebview)
+  Downloading pyobjc_framework_security-13.1-cp312-cp312-macosx_10_13_universal2.whl.metadata (2.5 kB)
+Collecting pyobjc-framework-UniformTypeIdentifiers>=9.0 (from pywebview)
+  Downloading pyobjc_framework_uniformtypeidentifiers-13.1-py2.py3-none-any.whl.metadata (2.6 kB)
+Collecting proxy_tools (from pywebview)
+  Downloading proxy_tools-0.1.0.tar.gz (3.0 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting bottle (from pywebview)
+  Downloading bottle-0.13.5-py2.py3-none-any.whl.metadata (1.6 kB)
+Collecting typing_extensions (from pywebview)
+  Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+Downloading pyinstaller-6.22.3-py3-none-macosx_10_13_universal2.whl (1.1 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.1/1.1 MB 35.2 MB/s  0:00:00
+Downloading pypdf-7.3.1-py3-none-any.whl (437 kB)
+Downloading pywebview-6.2.1-py3-none-any.whl (525 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 525.5/525.5 kB 14.9 MB/s  0:00:00
+Downloading macholib-1.16.4-py2.py3-none-any.whl (38 kB)
+Downloading altgraph-0.17.5-py2.py3-none-any.whl (21 kB)
+Downloading packaging-26.4-py3-none-any.whl (140 kB)
+Downloading pyinstaller_hooks_contrib-2026.11-py3-none-any.whl (469 kB)
+Downloading pyobjc_core-13.1-cp312-cp312-macosx_10_13_universal2.whl (770 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 770.4/770.4 kB 24.0 MB/s  0:00:00
+Downloading pyobjc_framework_cocoa-13.1-cp312-cp312-macosx_10_13_universal2.whl (391 kB)
+Downloading pyobjc_framework_quartz-13.1-cp312-cp312-macosx_10_13_universal2.whl (212 kB)
+Downloading pyobjc_framework_security-13.1-cp312-cp312-macosx_10_13_universal2.whl (44 kB)
+Downloading pyobjc_framework_uniformtypeidentifiers-13.1-py2.py3-none-any.whl (5.0 kB)
+Downloading pyobjc_framework_webkit-13.1-cp312-cp312-macosx_10_13_universal2.whl (51 kB)
+Using cached setuptools-84.2.1-py3-none-any.whl (876 kB)
+Downloading bottle-0.13.5-py2.py3-none-any.whl (104 kB)
+Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Building wheels for collected packages: proxy_tools
+  Building wheel for proxy_tools (pyproject.toml): started
+  Building wheel for proxy_tools (pyproject.toml): finished with status 'done'
+  Created wheel for proxy_tools: filename=proxy_tools-0.1.0-py3-none-any.whl size=2935 sha256=4f15219180587eeb23b2501ff7c524ec6928ae8b96c5a4ad74b02335dad36753
+  Stored in directory: /Users/runner/Library/Caches/pip/wheels/07/37/12/f3390260c831aa68c3835d6ec2e10d8da094b5fc0ac32feb14
+Successfully built proxy_tools
+Installing collected packages: proxy_tools, bottle, altgraph, typing_extensions, setuptools, pypdf, pyobjc-core, packaging, macholib, pyobjc-framework-Cocoa, pyinstaller-hooks-contrib, pyobjc-framework-WebKit, pyobjc-framework-UniformTypeIdentifiers, pyobjc-framework-security, pyobjc-framework-Quartz, pyinstaller, pywebview
+
+Successfully installed altgraph-0.17.5 bottle-0.13.5 macholib-1.16.4 packaging-26.4 proxy_tools-0.1.0 pyinstaller-6.22.3 pyinstaller-hooks-contrib-2026.11 pyobjc-core-13.1 pyobjc-framework-Cocoa-13.1 pyobjc-framework-Quartz-13.1 pyobjc-framework-UniformTypeIdentifiers-13.1 pyobjc-framework-WebKit-13.1 pyobjc-framework-security-13.1 pypdf-7.3.1 pywebview-6.2.1 setuptools-84.2.1 typing_extensions-4.16.0
+133 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.11
+134 INFO: Python: 3.12.8
+208 INFO: Platform: macOS-15.8.3-x86_64-i386-64bit
+209 INFO: Python environment: /Users/runner/work/briefpapier-app/briefpapier-app/venv
+241 INFO: Removing temporary files and cleaning cache in /Users/runner/Library/Application Support/pyinstaller
+244 INFO: Module search paths (PYTHONPATH):
+['/Library/Frameworks/Python.framework/Versions/3.12/lib/python312.zip',
+ '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12',
+ '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload',
+ '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages',
+ '/Users/runner/work/briefpapier-app/briefpapier-app']
+876 INFO: Appending 'datas' from .spec
+876 INFO: checking Analysis
+876 INFO: Building Analysis because Analysis-00.toc is non existent
+876 INFO: Looking for Python shared library...
+892 INFO: Using Python shared library: /Library/Frameworks/Python.framework/Versions/3.12/Python
+893 INFO: Running Analysis Analysis-00.toc
+893 INFO: Target bytecode optimization level: 0
+893 INFO: Initializing module dependency graph...
+894 INFO: Initializing module graph hook caches...
+925 INFO: Analyzing modules for base_library.zip ...
+3003 INFO: Processing standard module hook 'hook-encodings.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks'
+4205 INFO: Processing standard module hook 'hook-math.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks'
+6993 INFO: Processing standard module hook 'hook-pickle.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks'
+10505 INFO: Processing standard module hook 'hook-heapq.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks'
+11667 INFO: Caching module dependency graph...
+11766 INFO: Analyzing /Users/runner/work/briefpapier-app/briefpapier-app/Briefpapier.py
+12217 INFO: Processing standard module hook 'hook-_ctypes.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks'
+13041 INFO: Processing standard module hook 'hook-xml.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks'
+13161 INFO: Processing standard module hook 'hook-xml.etree.cElementTree.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks'
+16694 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+16695 INFO: SetuptoolsInfo: initializing cached setuptools info...
+18346 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks'
+21769 INFO: Processing standard module hook 'hook-xml.dom.domreg.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks'
+24208 INFO: Processing standard module hook 'hook-platform.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks'
+25048 INFO: Processing standard module hook 'hook-webview.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/webview/__pyinstaller'
+25520 INFO: Processing standard module hook 'hook-webbrowser.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks'
+26522 INFO: Processing pre-safe-import-module hook 'hook-gi.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+27595 INFO: Processing standard module hook 'hook-sysconfig.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks'
+27631 INFO: Processing standard module hook 'hook-_osx_support.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks'
+27932 INFO: Processing module hooks (post-graph stage)...
+28019 INFO: Performing binary vs. data reclassification (9 entries)
+28048 INFO: Looking for ctypes DLLs
+28138 INFO: Analyzing run-time hooks ...
+28142 INFO: Including run-time hook 'pyi_rth_inspect.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks/rthooks'
+28149 INFO: Including run-time hook 'pyi_rth_pkgutil.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks/rthooks'
+28154 INFO: Including run-time hook 'pyi_rth_multiprocessing.py' from '/Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/hooks/rthooks'
+28181 INFO: Creating base_library.zip...
+28237 INFO: Looking for dynamic libraries
+29178 INFO: Warnings written to /Users/runner/work/briefpapier-app/briefpapier-app/build/Briefpapier/warn-Briefpapier.txt
+29228 INFO: Graph cross-reference written to /Users/runner/work/briefpapier-app/briefpapier-app/build/Briefpapier/xref-Briefpapier.html
+29597 INFO: checking PYZ
+29598 INFO: Building PYZ because PYZ-00.toc is non existent
+29598 INFO: Building PYZ (ZlibArchive) /Users/runner/work/briefpapier-app/briefpapier-app/build/Briefpapier/PYZ-00.pyz
+30531 INFO: Building PYZ (ZlibArchive) /Users/runner/work/briefpapier-app/briefpapier-app/build/Briefpapier/PYZ-00.pyz completed successfully.
+30554 INFO: EXE target arch: universal2
+30554 INFO: Code signing identity: None
+30564 INFO: checking PKG
+30564 INFO: Building PKG because PKG-00.toc is non existent
+30564 INFO: Building PKG (CArchive) Briefpapier.pkg
+30610 INFO: Building PKG (CArchive) Briefpapier.pkg completed successfully.
+30612 INFO: Bootloader /Users/runner/work/briefpapier-app/briefpapier-app/venv/lib/python3.12/site-packages/PyInstaller/bootloader/Darwin-64bit/runw
+30612 INFO: checking EXE
+30612 INFO: Building EXE because EXE-00.toc is non existent
+30612 INFO: Building EXE from EXE-00.toc
+30612 INFO: Copying bootloader EXE to /Users/runner/work/briefpapier-app/briefpapier-app/build/Briefpapier/Briefpapier
+30614 INFO: Converting EXE to target arch (universal2)
+30622 INFO: Removing signature(s) from EXE
+30664 INFO: Modifying Mach-O image UUID(s) in EXE
+30684 INFO: Appending PKG archive to EXE
+30689 INFO: Fixing EXE headers for code signing
+30719 INFO: Rewriting the executable's macOS SDK version (26.2.0) to match the SDK version of the Python library (12.1.0) in order to avoid inconsistent behavior and potential UI issues in the frozen application.
+30730 INFO: Re-signing the EXE
+30805 INFO: Building EXE from EXE-00.toc completed successfully.
+30811 INFO: checking COLLECT
+30811 INFO: Building COLLECT because COLLECT-00.toc is non existent
+30811 INFO: Building COLLECT COLLECT-00.toc
+49362 INFO: Building COLLECT COLLECT-00.toc completed successfully.
+49368 INFO: checking BUNDLE
+49369 INFO: Building BUNDLE because BUNDLE-00.toc is non existent
+49369 INFO: Building BUNDLE BUNDLE-00.toc
+57775 INFO: Signing the BUNDLE...
+58329 INFO: Building BUNDLE BUNDLE-00.toc completed successfully.
+58333 INFO: Build complete! The results are available in: /Users/runner/work/briefpapier-app/briefpapier-app/dist
+Architectures in the fat file: dist/Briefpapier.app/Contents/MacOS/Briefpapier are: x86_64 arm64 
+dist/Briefpapier.app: replacing existing signature
+Briefpapier 1.0.14
+Briefkopf endet bei 2.79 cm, Fusszeile beginnt bei 28.92 cm
+✓ testausgabe/bild - briefpapier.pdf
+Ergebnis 595 x 842
+✓ testausgabe/bild - briefpapier_beschnitt.pdf
+Ueberfueller-Test 210.0 x 297.0 mm
+Liste vorher (cm): [0.56, 0.57, 20.44, 22.64]
+Liste nachher Seiten: 4 Format 595 x 842
