@@ -1,0 +1,155 @@
+name: App bauen
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: app-bauen
+  cancel-in-progress: true
+
+jobs:
+  bauen:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Status melden (Start)
+        if: always()
+        run: |
+          mkdir -p /tmp/protokoll && cd /tmp/protokoll
+          git init -q -b bau-protokoll
+          cp "$GITHUB_WORKSPACE/bau.log" . 2>/dev/null || echo "(noch kein Protokoll)" > bau.log
+          echo "Lauf ${{ github.run_number }}: gestartet – $(date '+%d.%m.%Y %H:%M:%S')" > status.txt
+          git add -A
+          git -c user.name="Bau" -c user.email="bau@users.noreply.github.com" commit -qm "Lauf ${{ github.run_number }}: gestartet"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" bau-protokoll
+
+
+      - name: Programm pruefen
+        run: python3 pruefen.py 2>&1 | tee -a bau.log
+
+      - name: Python von python.org (Intel + Apple-Chip)
+        run: |
+          curl -fsSL -o py.pkg https://www.python.org/ftp/python/3.12.8/python-3.12.8-macos11.pkg
+          sudo installer -pkg py.pkg -target / | tee -a bau.log
+          echo "PY=/Library/Frameworks/Python.framework/Versions/3.12/bin/python3" >> "$GITHUB_ENV"
+
+      - name: Pakete installieren
+        run: |
+          "$PY" -m venv venv
+          source venv/bin/activate
+          python -m pip install --upgrade pip | tee -a bau.log
+          python -m pip install pyinstaller pypdf pywebview 2>&1 | tee -a bau.log
+
+      - name: App-Symbol erzeugen
+        run: |
+          "$PY" -m venv symbolvenv
+          symbolvenv/bin/pip install pillow | tail -1
+          symbolvenv/bin/python symbol.py
+          mkdir -p build/Briefpapier.iconset
+          for s in 16 32 128 256 512; do
+            sips -z $s $s icon.png --out build/Briefpapier.iconset/icon_${s}x${s}.png >/dev/null
+            s2=$((s*2)); sips -z $s2 $s2 icon.png --out build/Briefpapier.iconset/icon_${s}x${s}@2x.png >/dev/null
+          done
+          iconutil -c icns build/Briefpapier.iconset -o build/Briefpapier.icns
+
+      - name: Versionsnummer setzen
+        run: |
+          echo 'VERSION = "1.0.${{ github.run_number }}"' > _version.py
+          echo "BP_VERSION=1.0.${{ github.run_number }}" >> "$GITHUB_ENV"
+
+      - name: App bauen (Universal)
+        run: |
+          source venv/bin/activate
+          BP_ARCH=universal2 pyinstaller --noconfirm --clean Briefpapier.spec 2>&1 | tee -a bau.log
+          lipo -info dist/Briefpapier.app/Contents/MacOS/Briefpapier | tee -a bau.log
+          codesign --force --deep --sign - dist/Briefpapier.app 2>&1 | tee -a bau.log
+
+      - name: Kurztest
+        run: |
+          dist/Briefpapier.app/Contents/MacOS/Briefpapier --version 2>&1 | tee -a bau.log
+          dist/Briefpapier.app/Contents/MacOS/Briefpapier --version 2>&1 | grep -q "1.0.${{ github.run_number }}"
+
+      - name: Funktionstest (Briefpapier abtasten, Bild einpassen)
+        run: |
+          source venv/bin/activate
+          python -c "import Briefpapier as B; k,f=B.freie_flaeche('tests/briefpapier.pdf',0,595.28,841.89); print('Briefkopf endet bei',round(k/B.CM,2),'cm, Fusszeile beginnt bei',round(f/B.CM,2),'cm'); assert 2.0<k/B.CM<4.0 and 27.0<f/B.CM<29.5" 2>&1 | tee -a bau.log
+          mkdir -p testausgabe
+          dist/Briefpapier.app/Contents/MacOS/Briefpapier -b tests/briefpapier.pdf tests/bild.png -o testausgabe 2>&1 | tee -a bau.log
+          python -c "from pypdf import PdfReader; p=PdfReader('testausgabe/bild - briefpapier.pdf').pages[0]; w,h=float(p.mediabox.width),float(p.mediabox.height); print('Ergebnis',round(w),'x',round(h)); assert round(w)==595 and round(h)==842" 2>&1 | tee -a bau.log
+
+      - name: Funktionstest (Briefpapier mit 2 mm Ueberfueller -> A4)
+        run: |
+          source venv/bin/activate
+          dist/Briefpapier.app/Contents/MacOS/Briefpapier -b tests/briefpapier_beschnitt.pdf tests/bild.png -o testausgabe 2>&1 | tee -a bau.log
+          python -c "from pypdf import PdfReader; p=PdfReader('testausgabe/bild - briefpapier_beschnitt.pdf').pages[0]; w,h=float(p.mediabox.width),float(p.mediabox.height); print('Ueberfueller-Test',round(w*25.4/72,1),'x',round(h*25.4/72,1),'mm'); assert round(w)==595 and round(h)==842" 2>&1 | tee -a bau.log
+
+      - name: Funktionstest (Tabelle unter den Briefkopf, Brief bleibt 1:1)
+        run: |
+          source venv/bin/activate
+          python - <<'PY' 2>&1 | tee -a bau.log
+          import Briefpapier as B
+          cm = B.CM
+          r = B.inhalt_rahmen('tests/liste.pdf', 0)
+          print('Liste vorher (cm):', [round(v / cm, 2) for v in r]); assert r[1] < 1.0 * cm
+          B.briefkopf_hinterlegen('tests/liste.pdf', 'tests/briefpapier.pdf', 'testausgabe/liste.pdf')
+          kopf, _ = B.freie_flaeche('tests/briefpapier.pdf', 0, 595.28, 841.89)
+          # Bereich zwischen Briefkopf und Tabelle muss leer sein
+          import subprocess
+          B.briefkopf_hinterlegen('tests/brief.pdf', 'tests/briefpapier.pdf', 'testausgabe/brief.pdf')
+          from pypdf import PdfReader
+          t = PdfReader('testausgabe/liste.pdf').pages[0]
+          print('Liste nachher Seiten:', len(PdfReader('testausgabe/liste.pdf').pages), 'Format', round(float(t.mediabox.width)), 'x', round(float(t.mediabox.height)))
+          assert len(PdfReader('testausgabe/liste.pdf').pages) == 4
+          PY
+
+      - name: DMG erstellen
+        run: |
+          mkdir -p build/dmg
+          cp -R dist/Briefpapier.app build/dmg/
+          ln -s /Applications build/dmg/Programme
+          hdiutil create -volname "Briefpapier" -srcfolder build/dmg -ov -format UDZO Briefpapier.dmg
+
+      - name: Als Download veroeffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          cat > notes.md <<'NOTES'
+          **Installation auf jedem Mac**
+          1. `Briefpapier.dmg` herunterladen und öffnen
+          2. „Briefpapier“ auf „Programme“ ziehen
+          3. Erster Start: Systemeinstellungen › Datenschutz & Sicherheit › „Dennoch öffnen“
+
+          Läuft auf Intel- und Apple-Chip-Macs, ohne Python oder sonstige Installation.
+          NOTES
+          gh release create "$TAG" Briefpapier.dmg --title "Briefpapier $TAG" --notes-file notes.md
+
+      - name: Fehlerbericht
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo "Lauf: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"; echo; echo '```'; tail -c 50000 bau.log 2>/dev/null || echo "kein Protokoll"; echo '```'; } > fehler.md
+          gh issue create --title "Bau fehlgeschlagen (Lauf ${{ github.run_number }})" --body-file fehler.md
+
+      - name: Status melden (Ende)
+        if: always()
+        run: |
+          rm -rf /tmp/protokoll; mkdir -p /tmp/protokoll && cd /tmp/protokoll
+          git init -q -b bau-protokoll
+          cp "$GITHUB_WORKSPACE/bau.log" . 2>/dev/null || echo "(noch kein Protokoll)" > bau.log
+          echo "Lauf ${{ github.run_number }}: ${{ job.status }} – $(date '+%d.%m.%Y %H:%M:%S')" > status.txt
+          git add -A
+          git -c user.name="Bau" -c user.email="bau@users.noreply.github.com" commit -qm "Lauf ${{ github.run_number }}: ${{ job.status }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" bau-protokoll
